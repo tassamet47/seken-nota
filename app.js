@@ -269,7 +269,7 @@ const TOOL_ORDER = [null, ...E.TYPE_LIST];
 function tileHex(t) { return t === 'nota' ? NOTE_HEX[lastNote % 12] : TYPE_HEX[t]; }
 function buildPalette() {
   $('palette').innerHTML = TOOL_ORDER.map(t => {
-    if (!t) return `<button class="tile hand ${tool === null ? 'on' : ''}" data-t="" type="button" style="--c:#EDEBFF"><span class="sym">✋</span><span class="bar" style="background:transparent;box-shadow:none;border:1.5px dashed #EDEBFF66"></span><b>Seç / Kaydır</b></button>`;
+    if (!t) return `<button class="tile hand ${tool === null ? 'on' : ''}" data-t="" type="button" style="--c:#EDEBFF" title="Kısayol: Alt basılı tutup sürükle, elindeki platform bırakılmadan grid kayar"><span class="sym">✋</span><span class="bar" style="background:transparent;box-shadow:none;border:1.5px dashed #EDEBFF66"></span><b>Seç / Kaydır</b><small class="kb">Kısayol: Alt basılı tut</small></button>`;
     const T = E.TYPES[t], c = tileHex(t);
     return `<button class="tile ${tool === t ? 'on' : ''}" data-t="${t}" type="button" style="--c:${c}" title="${T.d}"><span class="sym">${T.sym}</span><span class="bar ${t === 'cam' ? 'cam' : ''}"></span><b>${T.ad}</b></button>`;
   }).join('');
@@ -393,7 +393,8 @@ canvas.addEventListener('pointerdown', e => {
   snd.init();
   if (ptrs.size === 2) { drag = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; return; }
   const w = world(e.clientX, e.clientY), tol = Math.max(0.22, visH(camE.d) / innerHeight * 22);
-  drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, w0: w, hist: false };
+  drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, w0: w, hist: false, alt: e.altKey };
+  if (e.altKey) { e.preventDefault(); ghost.visible = false; canvas.style.cursor = 'grabbing'; return; }
   if (sel) {
     const en = E.ends(sel);
     for (let k = 0; k < 2; k++) if (Math.hypot(en[k * 2] - w.x, en[k * 2 + 1] - w.y) < tol) { drag.kind = 'rot'; drag.end = k; return; }
@@ -420,7 +421,7 @@ canvas.addEventListener('pointermove', e => {
     pinch = { d, mx, my }; setEditCam(true); return;
   }
   if (!drag) { // hover hayaleti
-    if (e.pointerType === 'mouse' && tool) { const w = world(e.clientX, e.clientY); ghostAt(w); } else ghost.visible = false;
+    if (e.pointerType === 'mouse' && tool && !e.altKey) { const w = world(e.clientX, e.clientY); ghostAt(w); } else ghost.visible = false;
     return;
   }
   const w = world(e.clientX, e.clientY);
@@ -444,7 +445,8 @@ function endPtr(e) {
   ptrs.delete(e.pointerId);
   if (ptrs.size < 2) pinch = null;
   if (!drag) return;
-  if (drag.kind === 'pan' && !drag.moved) select(null);
+  if (drag.kind === 'pan' && !drag.moved && !drag.alt) select(null);
+  if (drag.alt) canvas.style.cursor = altDown ? 'grab' : '';
   drag = null;
 }
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
@@ -460,6 +462,12 @@ function ghostAt(w) {
   ghost.scale.set(L, 1, 1); ghost.position.set(snapP(w.x), snapP(w.y), 0); ghost.rotation.z = lastAngle;
   ghost.material.color.set(tool === 'nota' ? NOTE_HEX[lastNote % 12] : TYPE_HEX[tool]);
 }
+/* Alt basılı tut: elindeki platformu bırakmadan grid'i kaydır */
+let altDown = false;
+function setAlt(on) { altDown = on; if (!drag) canvas.style.cursor = on && mode === 'edit' ? 'grab' : ''; if (on) ghost.visible = false; }
+addEventListener('keydown', e => { if (e.key === 'Alt') { e.preventDefault(); setAlt(true); } });
+addEventListener('keyup', e => { if (e.key === 'Alt') { e.preventDefault(); setAlt(false); } });
+addEventListener('blur', () => setAlt(false));
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input,textarea')) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }

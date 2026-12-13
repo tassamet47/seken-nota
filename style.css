@@ -180,3 +180,6 @@ body.rec .top,body.rec .dock,body.rec .insp,body.rec .hint{display:none!importan
   .hud{top:auto;bottom:150px}
 }
 @keyframes side{from{opacity:0;transform:translateX(16px)}}
+
+.tile .kb{display:none;font:600 9px/1.15 var(--fu);color:var(--mut);text-align:center;margin-top:-2px}
+@media (hover:hover) and (pointer:fine){.tile.hand{width:92px}.tile .kb{display:block}}

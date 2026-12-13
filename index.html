@@ -3,35 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Bilye Müziği · Neon platformları diz, bilye şarkını çalsın</title>
+<title>Seken Nota · Neon platformları diz, bilye şarkını çalsın</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 <meta name="description" content="Neon platformları grid'e diz, bilyeyi bırak; her çarpmada bir nota çalsın. Hazır şarkıları kurdur, kendi melodini yap, videosunu indir, arkadaşına 'şarkıyı tahmin et' diye gönder.">
 <meta name="theme-color" content="#06050D">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Bilye Müziği — Her Gün 1 Proje">
+<meta property="og:title" content="Seken Nota — Her Gün 1 Proje">
 <meta property="og:description" content="Neon platformları diz, bilye çarptıkça şarkın çalsın. Videosunu indir, arkadaşına tahmin ettir.">
-<meta property="og:url" content="https://tassamet47.github.io/bilye-muzigi/">
-<meta property="og:image" content="https://tassamet47.github.io/bilye-muzigi/og-image.png">
+<meta property="og:url" content="https://tassamet47.github.io/seken-nota/">
+<meta property="og:image" content="https://tassamet47.github.io/seken-nota/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://tassamet47.github.io/bilye-muzigi/og-image.png">
+<meta name="twitter:image" content="https://tassamet47.github.io/seken-nota/og-image.png">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <!-- açılış animasyonu -->
 <style>#hgi{position:fixed;inset:0;z-index:9999;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;background:#06050D;font-family:'Chakra Petch',system-ui,sans-serif;color:#fff;transition:opacity .6s,transform .6s}#hgi.hgi-out{opacity:0;transform:scale(1.06)}#hgi *{box-sizing:border-box}.hgi-g{position:absolute;inset:-20%;background-image:linear-gradient(rgba(60,240,255,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(60,240,255,.16) 1px,transparent 1px);background-size:44px 44px;-webkit-mask:radial-gradient(closest-side,#000 30%,transparent);mask:radial-gradient(closest-side,#000 30%,transparent);animation:hgiG 3s linear infinite}@keyframes hgiG{to{transform:translateY(44px)}}.hgi-s{position:absolute;left:50%;top:40%;width:0;height:0}.hgi-p{position:absolute;height:12px;border-radius:4px;background:#2a2740;transition:background .12s,box-shadow .12s}.hgi-p.on{background:var(--c);box-shadow:0 0 14px var(--c),0 0 40px var(--c)}.hgi-p:nth-child(1){--c:#ff3d6e;width:96px;left:-120px;top:-40px;transform:rotate(18deg)}.hgi-p:nth-child(2){--c:#ffe45c;width:84px;left:30px;top:30px;transform:rotate(-20deg)}.hgi-p:nth-child(3){--c:#3cf0ff;width:110px;left:-96px;top:104px;transform:rotate(14deg)}.hgi-b{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#fff 0 12%,rgba(255,255,255,.2) 30%,rgba(140,120,255,.5) 62%,rgba(255,120,220,.85));box-shadow:0 0 18px rgba(200,180,255,.8);animation:hgiB 1.5s cubic-bezier(.4,0,.6,1) .2s both}@keyframes hgiB{0%{transform:translate(-60px,-180px)}22%{transform:translate(-74px,-62px)}46%{transform:translate(70px,6px)}70%{transform:translate(-50px,80px)}100%{transform:translate(10px,240px);opacity:0}}.hgi-t{position:absolute;top:calc(40% + 170px);left:0;right:0;text-align:center;opacity:0;transform:translateY(12px);transition:.6s}.hgi-t b{display:block;font-weight:700;font-size:clamp(34px,9vw,58px);letter-spacing:.02em;color:#fff;text-shadow:0 0 18px #8b5cff,0 0 42px #ff3dcb}.hgi-t small{display:block;margin-top:8px;font:700 12px 'Figtree',system-ui,sans-serif;letter-spacing:.32em;color:#3cf0ff}.hgi-t.on{opacity:1;transform:none}@media (prefers-reduced-motion:reduce){#hgi{display:none!important}}</style>
-<div id="hgi" aria-hidden="true"><div class="hgi-g"></div><div class="hgi-s"><div class="hgi-p" id="hgp1"></div><div class="hgi-p" id="hgp2"></div><div class="hgi-p" id="hgp3"></div><div class="hgi-b"></div></div><div class="hgi-t" id="hgiT"><b>Bilye Müziği</b><small>DİZ · BIRAK · DİNLE</small></div></div>
+<div id="hgi" aria-hidden="true"><div class="hgi-g"></div><div class="hgi-s"><div class="hgi-p" id="hgp1"></div><div class="hgi-p" id="hgp2"></div><div class="hgi-p" id="hgp3"></div><div class="hgi-b"></div></div><div class="hgi-t" id="hgiT"><b>Seken Nota</b><small>DİZ · BIRAK · DİNLE</small></div></div>
 <script>(function(){var o=document.getElementById('hgi');if(!o)return;if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){o.remove();return}var done=0,tm=[];function later(f,ms){tm.push(setTimeout(f,ms))}function x(){if(done)return;done=1;tm.forEach(clearTimeout);o.classList.add('hgi-out');setTimeout(function(){o.remove()},700)}o.addEventListener('click',x);later(function(){document.getElementById('hgp1').classList.add('on')},530);later(function(){document.getElementById('hgp2').classList.add('on')},890);later(function(){document.getElementById('hgp3').classList.add('on')},1250);later(function(){document.getElementById('hgiT').classList.add('on')},1350);later(x,3000);})();</script>
 
 <canvas id="gl" aria-label="Neon grid alanı"></canvas>
 
 <header class="top">
-  <a class="brand" href="./" aria-label="Bilye Müziği"><img src="icon-192.png" alt=""><span>Bilye<br>Müziği</span></a>
+  <a class="brand" href="./" aria-label="Seken Nota"><img src="icon-192.png" alt=""><span>Seken<br>Nota</span></a>
   <div class="top-act">
     <button class="ib" id="bUndo" type="button" title="Geri al" aria-label="Geri al"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button class="pill" id="bSongs" type="button"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Şarkılar</span></button>
@@ -130,7 +130,7 @@
     <p class="muted small" id="vInfo"></p>
     <div class="share-row">
       <button class="btn primary" id="vShare" type="button">Paylaş</button>
-      <a class="btn" id="vDl" download="bilye-muzigi.mp4">İndir</a>
+      <a class="btn" id="vDl" download="seken-nota.mp4">İndir</a>
     </div>
   </div>
 </div>
@@ -152,7 +152,7 @@
 <!-- Menü -->
 <div class="modal" id="mMenu" hidden>
   <div class="sheet">
-    <div class="sheet-h"><h2>Bilye Müziği</h2><button class="ib sm" data-close type="button" aria-label="Kapat">✕</button></div>
+    <div class="sheet-h"><h2>Seken Nota</h2><button class="ib sm" data-close type="button" aria-label="Kapat">✕</button></div>
     <div class="menu">
       <label class="tog"><input type="checkbox" id="mPath" checked><span>Bilyenin yolunu ve vuruşları göster</span></label>
       <label class="tog"><input type="checkbox" id="mSnap" checked><span>Grid'e yapıştır</span></label>
@@ -162,7 +162,7 @@
     </div>
     <div class="legend" id="legend"></div>
     <div class="sheet-foot">
-      <p>Bilye Müziği reklamsız ve ücretsiz. Beğendiysen bir kahve ısmarlayabilirsin.</p>
+      <p>Seken Nota reklamsız ve ücretsiz. Beğendiysen bir kahve ısmarlayabilirsin.</p>
       <a class="donate" href="https://www.shopier.com/TheGELISIM/54128400" target="_blank" rel="noopener">☕ Bir kahve ısmarla</a>
       <p class="small muted">Her Gün 1 Proje · <a href="https://tassamet47.github.io/hergun1proje/" target="_blank" rel="noopener">diğer projeler</a></p>
     </div>
@@ -172,8 +172,8 @@
 <noscript><p class="nogl">Bilyenin düşmesi için JavaScript gerekli.</p></noscript>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
-<script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='bilye-muzigi',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
+<script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 </body>
 </html>

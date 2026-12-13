@@ -1,4 +1,4 @@
-/* Bilye Müziği — sahne, düzenleme, oynatma, video, paylaşım */
+/* Seken Nota — sahne, düzenleme, oynatma, video, paylaşım */
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -43,7 +43,7 @@ const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 50
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(Math.min(DPR, 1.5));
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.78, 0.5, 0.32);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.4, 0.5);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -103,7 +103,7 @@ ball.add(new THREE.Mesh(new THREE.SphereGeometry(E.RB, 48, 32), ballMat));
 const core = new THREE.Mesh(new THREE.SphereGeometry(E.RB * 0.5, 20, 14), new THREE.MeshBasicMaterial({ color: 0xcfe6ff }));
 ball.add(core);
 const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: DOT, color: 0xbfd8ff, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
-halo.scale.set(1.1, 1.1, 1); ball.add(halo);
+halo.scale.set(0.9, 0.9, 1); ball.add(halo);
 const startRing = new THREE.Mesh(new THREE.RingGeometry(E.RB + 0.08, E.RB + 0.12, 48), new THREE.MeshBasicMaterial({ color: 0x3cf0ff, transparent: true, opacity: 0.8, depthWrite: false }));
 scene.add(startRing);
 const holdRing = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.31, 48, 1, 0, Math.PI * 1.6), new THREE.MeshBasicMaterial({ color: 0xffee3d, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -503,7 +503,7 @@ function fxHit(h) {
   const p = S.plats[h.i], m = p && meshes.get(p._id); if (!m) return;
   const ud = m.userData; ud.flash = 1; ud.lit = 1; run.notes++;
   const o = sampleAt(h.t, { x: 0, y: 0 });
-  lightCol.copy(ud.col); ballLight.color.copy(ud.col); ballLight.intensity = 9;
+  lightCol.copy(ud.col); ballLight.color.copy(ud.col); ballLight.intensity = 6;
   let nx = -Math.sin(p.a), ny = Math.cos(p.a); if (nx * (o.x - p.x) + ny * (o.y - p.y) < 0) { nx = -nx; ny = -ny; }
   burst(o.x - nx * E.RB, o.y - ny * E.RB, ud.col, p.t === 'cam' ? 10 : 16, 2.2 + h.imp * 0.12, nx, ny);
   shock(o.x - nx * E.RB, o.y - ny * E.RB, ud.col);
@@ -578,10 +578,10 @@ function loop() {
     const m = meshes.get(p._id); if (!m) continue; const ud = m.userData;
     ud.flash *= Math.exp(-dt * 5);
     let base;
-    if (editing) base = hitSet.has(S.plats.indexOf(p)) ? 0.95 : 0.22;
-    else base = ud.lit ? 1.05 : 0.12;
+    if (editing) base = hitSet.has(S.plats.indexOf(p)) ? 0.75 : 0.2;
+    else base = ud.lit ? 0.8 : 0.1;
     if (p.t === 'rampa') base *= 0.5;
-    ud.mat.emissiveIntensity = base + ud.flash * 2.6;
+    ud.mat.emissiveIntensity = base + ud.flash * 1.4;
     ud.edges.material.opacity = editing ? 0.9 : (ud.lit ? 0.95 : 0.35);
     if (ud.spr) ud.spr.visible = editing || p.t === 'zaman' || p.t === 'ziplat';
     const sc = 1 + ud.flash * 0.08; m.scale.set(1, sc, sc);
@@ -664,8 +664,8 @@ function recFrame() {
   if (capMode === 'guess') { box('şarkıyı tahmin et', 150, 44); box(`zorluk: ${S.zor || 'ORTA'}`, 210, 44); }
   else if (capMode === 'name' && rec.name) box(rec.name, 160, 46);
   rx.save(); rx.textAlign = 'center'; rx.shadowColor = '#8B5CFF'; rx.shadowBlur = 18; rx.fillStyle = '#fff';
-  rx.font = '700 34px "Chakra Petch", system-ui, sans-serif'; rx.fillText('BİLYE MÜZİĞİ', RW / 2, RH - 92);
-  rx.shadowBlur = 0; rx.fillStyle = 'rgba(200,230,255,.8)'; rx.font = '600 20px Figtree, system-ui, sans-serif'; rx.fillText('tassamet47.github.io/bilye-muzigi', RW / 2, RH - 60);
+  rx.font = '700 34px "Chakra Petch", system-ui, sans-serif'; rx.fillText('SEKEN NOTA', RW / 2, RH - 92);
+  rx.shadowBlur = 0; rx.fillStyle = 'rgba(200,230,255,.8)'; rx.font = '600 20px Figtree, system-ui, sans-serif'; rx.fillText('tassamet47.github.io/seken-nota', RW / 2, RH - 60);
   rx.restore();
 }
 function roundRect(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
@@ -679,9 +679,9 @@ function finishRec() {
       const type = (r.mime || 'video/webm').split(';')[0], ext = type.includes('mp4') ? 'mp4' : 'webm';
       const blob = new Blob(r.chunks, { type }), url = URL.createObjectURL(blob);
       const v = $('vOut'); v.src = url; v.play().catch(() => { });
-      $('vDl').href = url; $('vDl').download = `bilye-muzigi.${ext}`;
+      $('vDl').href = url; $('vDl').download = `seken-nota.${ext}`;
       $('vInfo').textContent = `${(blob.size / 1048576).toFixed(1)} MB · ${ext.toUpperCase()}` + (ext === 'webm' ? ' · Instagram MP4 istiyorsa Safari ya da güncel Chrome ile kaydet.' : '');
-      lastVideo = new File([blob], `bilye-muzigi.${ext}`, { type });
+      lastVideo = new File([blob], `seken-nota.${ext}`, { type });
       openModal('mVideo');
     };
     r.mr.stop();
@@ -692,7 +692,7 @@ $('bRecStop').onclick = () => finishRec();
 $('vShare').onclick = async () => {
   if (!lastVideo) return;
   if (navigator.canShare && navigator.canShare({ files: [lastVideo] })) {
-    try { await navigator.share({ files: [lastVideo], title: 'Bilye Müziği', text: 'Bu şarkıyı tahmin edebilir misin? 🎵' }); } catch (e) { }
+    try { await navigator.share({ files: [lastVideo], title: 'Seken Nota', text: 'Bu şarkıyı tahmin edebilir misin? 🎵' }); } catch (e) { }
   } else { $('vDl').click(); toast('Bu cihazda doğrudan paylaşım yok, video indirildi'); }
 };
 
@@ -774,8 +774,8 @@ async function shareLink() {
 }
 $('shGo').onclick = async () => {
   const url = await shareLink(); if (!url) return;
-  const text = $('shGuess').checked ? 'Bilye bu şarkıyı çalıyor. Tahmin edebilir misin? 🎵' : 'Bilye Müziği\'nde kurduğum parkuru dinle 🎵';
-  if (navigator.share) { try { await navigator.share({ title: 'Bilye Müziği', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const text = $('shGuess').checked ? 'Bilye bu şarkıyı çalıyor. Tahmin edebilir misin? 🎵' : 'Seken Nota\'da kurduğum parkuru dinle 🎵';
+  if (navigator.share) { try { await navigator.share({ title: 'Seken Nota', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   copy(url);
 };
 $('shCopy').onclick = async () => { const url = await shareLink(); if (url) copy(url); };

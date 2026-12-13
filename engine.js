@@ -1,4 +1,4 @@
-/* Bilye Müziği — motor: 2D fizik, şarkıdan parkur kurucu, şarkılar, bağlantı kodlama.
+/* Seken Nota — motor: 2D fizik, şarkıdan parkur kurucu, şarkılar, bağlantı kodlama.
    Tarayıcı ve Node'da aynı çalışır (three.js'e bağlı değil). */
 
 export const G = 16;            // yerçekimi (hücre/s²)

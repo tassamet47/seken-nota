@@ -1,4 +1,4 @@
-/* Bilye Müziği — ses: WebAudio ile üretilen kristal / marimba / 8-bit sesler, davul, cam, efektler. */
+/* Seken Nota — ses: WebAudio ile üretilen kristal / marimba / 8-bit sesler, davul, cam, efektler. */
 import { HOLDS } from './engine.js';
 
 export const INSTS = ['Kristal', 'Marimba', '8-bit'];

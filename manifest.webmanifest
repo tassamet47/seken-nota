@@ -1,6 +1,6 @@
 {
-  "name": "Bilye Müziği",
-  "short_name": "Bilye Müziği",
+  "name": "Seken Nota",
+  "short_name": "Seken Nota",
   "description": "Neon platformları diz, bilye çarptıkça şarkın çalsın.",
   "start_url": "./",
   "scope": "./",

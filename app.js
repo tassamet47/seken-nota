@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import * as E from './engine.js?v=4';
+import * as E from './engine.js?v=5';
 import { Sound, INSTS } from './audio.js?v=4';
 
 const $ = id => document.getElementById(id);
@@ -848,7 +848,7 @@ $('songList').addEventListener('click', e => {
 async function buildSong(song, o = {}) {
   snd.init(); if (mode === 'play') stop(true);
   if (!o.silent) { pushHist(); $('busy').hidden = false; $('busyT').textContent = `${song.ad} diziliyor…`; $('busyBar').style.width = '0%'; }
-  const notes = E.parseSong(song.n);
+  const notes = song.notes || E.parseSong(song.n);
   let best = null, bpm = o.bpm || song.bpm; const base = (seeds[song.id] = (seeds[song.id] || 0) + 1);
   if (S.seq) for (let at = 0; at < 8; at++) {
     const r = E.buildSeq(notes, { bpm, seed: base * 10 + at }), bad = E.seqTimeline(r.plats, bpm).bad.length;
@@ -878,7 +878,7 @@ let tempoT = 0;
 function tempo(d) {
   if (mode !== 'edit') return;
   S.bpm = Math.max(40, Math.min(240, S.bpm + d)); updTransport();
-  const song = E.SONGS.find(s => s.id === S.song);
+  const song = E.SONGS.find(s => s.id === S.song) || (aiSong && aiSong.id === S.song ? aiSong : null);
   if (pristine && song) { clearTimeout(tempoT); tempoT = setTimeout(() => buildSong(song, { bpm: S.bpm }), 650); }
   else changed(true);
 }
@@ -887,6 +887,7 @@ $('bInst').onclick = () => { S.inst = (S.inst + 1) % INSTS.length; updTransport(
 $('bCam').onclick = () => { camMode = camMode === 'follow' ? 'wide' : 'follow'; updTransport(); };
 $('bUndo').onclick = undo;
 $('bSongs').onclick = () => openModal('mSongs');
+$('bAi').onclick = () => { openModal('mAi'); aiPrompt(); };
 $('bMenu').onclick = () => { $('mFree').checked = !S.seq; openModal('mMenu'); };
 $('mFree').onchange = e => {
   if (mode !== 'edit') return;
@@ -989,6 +990,87 @@ function guestActs() {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+/* ---------- yapay zekayla şarkı ----------
+   Bağlantı: ?ad=Şarkı&bpm=120&ses=marimba&n=E4,E4,F4,G4:2,R,C4  (ya da aynısı # ile)
+   Ayrıntılı tarif: yapayzeka.md. Yapay zeka koordinat hesaplamaz, platformları site dizer. */
+const SITE = 'https://tassamet47.github.io/seken-nota/';
+let aiSong = null;
+function readAiLink() {
+  // "?n=E5,D#5" yazılırsa tarayıcı # sonrasını hash'e atar; ikisini birleştirince notalar geri gelir
+  let raw = location.search.slice(1) + (location.hash.startsWith('#p=') ? '' : location.hash);
+  raw = raw.replace(/^#/, '');
+  const q = {};
+  for (const part of raw.split('&')) {
+    const i = part.indexOf('='); if (i < 1) continue;
+    let v = part.slice(i + 1).replace(/\+/g, ' ');
+    try { v = decodeURIComponent(v); } catch (e) { try { v = decodeURIComponent(v.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch (e2) { } }
+    q[part.slice(0, i).toLowerCase()] = v;
+  }
+  const n = q.n || q.notalar || q.nota || q.notes || q.melodi;
+  if (!n) return null;
+  const notes = E.parseLoose(n, 400);
+  if (notes.length < 2) return null;
+  const bpm = Math.max(40, Math.min(240, Math.round(parseFloat(q.bpm || q.tempo) || 120)));
+  const si = String(q.ses || q.inst || q.enstruman || '').toLowerCase();
+  const inst = /marimba/.test(si) ? 1 : /8|bit|retro|chip/.test(si) ? 2 : /kristal|crystal/.test(si) ? 0 : -1;
+  return { id: 'ai', ad: String(q.ad || q.name || q.title || q.sarki || '').trim().slice(0, 40), alt: '', zor: 'ORTA', bpm, notes, inst };
+}
+async function openAiSong(song) {
+  aiSong = song; guest = true; S.seq = true; S.start = { x: 0, y: 0 };
+  if (song.inst >= 0) S.inst = song.inst;
+  $('busy').hidden = false; $('busyT').textContent = `${song.ad || 'Melodi'} diziliyor…`; $('busyBar').style.width = '0%';
+  await buildSong(song, { silent: true }); hist.length = 0;
+  setTimeout(aiFlow, document.getElementById('hgi') ? 2600 : 200);
+}
+function aiFlow() {
+  const nm = aiSong.ad;
+  $('gTitle').textContent = nm ? `Yapay zeka senin için kurdu: ${nm}` : 'Yapay zeka senin için bir melodi kurdu';
+  $('gSub').textContent = `${aiSong.notes.length} nota, ${S.bpm} BPM. Bilyeyi bırak, platformlar sırayla çalsın.`;
+  $('gZor').hidden = true; $('gOpts').hidden = true;
+  $('gActs').innerHTML = '<button class="btn primary wide" id="gPlay" type="button">▶ Dinle</button>';
+  $('gPlay').onclick = aiListen;
+  openModal('mGuess');
+}
+function aiListen() { closeModals(); frameStart(); camTrans = 0; play({ onEnd: () => setTimeout(aiAfter, 300) }); }
+function aiKeep() { guest = false; history.replaceState(null, '', location.pathname); save(); }
+function aiAfter() {
+  $('gTitle').textContent = 'Nasıldı?';
+  $('gSub').textContent = 'Videosunu indirebilir, arkadaşına "şarkıyı tahmin et" diye gönderebilir ya da platformları kendin düzeltebilirsin.';
+  $('gZor').hidden = true; $('gOpts').hidden = true;
+  $('gActs').innerHTML = '<button class="btn" id="gAgain" type="button">↻ Tekrar</button><button class="btn" id="gEdit" type="button">✎ Düzenle</button><button class="btn primary" id="gSh" type="button">Video / Paylaş</button>';
+  $('gAgain').onclick = aiListen;
+  $('gEdit').onclick = () => { closeModals(); aiKeep(); toast('Bir platforma dokunup notasını değiştirebilirsin'); };
+  $('gSh').onclick = () => { aiKeep(); openShare(); };
+  openModal('mGuess');
+}
+function aiText(song) {
+  const s = song || 'ŞARKI ADI';
+  return `"${s}" şarkısının ana melodisini Seken Nota sitesinde çalacak bir bağlantı hazırla.\n\n` +
+    `Biçim: ${SITE}?ad=ŞARKI_ADI&bpm=TEMPO&n=NOTALAR\n` +
+    `- NOTALAR virgülle ayrılır, boşluk yok. Her nota: harf + oktav (C4, A4, E5).\n` +
+    `- Diyez için s yaz (Fs4 = Fa diyez 4), bemol için b (Bb4). # kullanma.\n` +
+    `- Süre vuruş cinsinden, iki noktadan sonra: G4:2 = 2 vuruş, E4:0.5 = yarım vuruş. Yazılmazsa 1 vuruş.\n` +
+    `- Es (sessizlik) için R yaz: R:1, R:0.5.\n` +
+    `- Tek ses, sadece tanınan ana melodi (nakarat ya da giriş), en fazla 150 nota. Ritmi doğru yaz, tanınabilirlik süreden gelir.\n` +
+    `- ad içindeki boşlukları %20 yap. bpm 40-240 arası.\n` +
+    `Örnek: ${SITE}?ad=Ne%C5%9Feye%20%C3%96vg%C3%BC&bpm=120&n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2\n\n` +
+    `Sonunda tek bir tıklanabilir bağlantı ver. Ayrıntılı tarif: ${SITE}yapayzeka.md`;
+}
+function aiPrompt() {
+  const t = aiText($('aiSong').value.trim()), q = encodeURIComponent(t);
+  $('aiGpt').href = 'https://chatgpt.com/?q=' + q;
+  $('aiClaude').href = 'https://claude.ai/new?q=' + q;
+  $('aiGrok').href = 'https://grok.com/?q=' + q;
+}
+$('aiSong').oninput = aiPrompt;
+for (const id of ['aiGpt', 'aiClaude', 'aiGrok']) $(id).addEventListener('click', e => { if (!$('aiSong').value.trim()) { e.preventDefault(); $('aiSong').focus(); toast('Önce şarkının adını yaz'); } });
+$('aiGemini').onclick = () => {
+  if (!$('aiSong').value.trim()) { $('aiSong').focus(); return toast('Önce şarkının adını yaz'); }
+  const t = aiText($('aiSong').value.trim()), go = () => window.open('https://gemini.google.com/app', '_blank', 'noopener');
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { toast('İstem kopyalandı, Gemini\'ye yapıştır'); go(); }, () => { prompt('İstemi kopyala, sonra Gemini\'ye yapıştır:', t); go(); });
+};
+$('aiCopy').onclick = () => { const t = aiText($('aiSong').value.trim()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('İstem kopyalandı. İstediğin yapay zekaya yapıştır.'), () => prompt('İstemi kopyala:', t)); };
+
 /* ---------- toast ---------- */
 let toastT = 0;
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
@@ -997,6 +1079,8 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add(
 async function boot() {
   resize(); buildPalette(); updTransport();
   const h = location.hash;
+  const ai = !h.startsWith('#p=') && readAiLink();
+  if (ai) { await openAiSong(ai); return; }
   if (h.startsWith('#p=')) {
     try {
       const st = await E.decode(h.slice(3)); guest = true;
@@ -1024,4 +1108,4 @@ requestAnimationFrame(loop);
 boot();
 
 /* test kancaları */
-window.__bm = { S, E, get zone() { return zoneSet; }, computeZone, screen: (x, y) => { const v = new THREE.Vector3(x, y, 0).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, play, stop, buildSong, get tl() { return tl; }, get mode() { return mode; }, recompute, frameAll, select: i => select(S.plats[i]), snapToBeat: i => snapToBeat(S.plats[i]), setCam: m => { camMode = m; updTransport(); } };
+window.__bm = { S, E, get zone() { return zoneSet; }, computeZone, screen: (x, y) => { const v = new THREE.Vector3(x, y, 0).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, play, stop, buildSong, readAiLink, get tl() { return tl; }, get mode() { return mode; }, recompute, frameAll, select: i => select(S.plats[i]), snapToBeat: i => snapToBeat(S.plats[i]), setCam: m => { camMode = m; updTransport(); } };

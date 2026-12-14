@@ -7,8 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
-<meta name="description" content="Neon platformları grid'e diz, bilyeyi bırak; her çarpmada bir nota çalsın. Hazır şarkıları kurdur, kendi melodini yap, videosunu indir, arkadaşına 'şarkıyı tahmin et' diye gönder.">
+<link rel="stylesheet" href="style.css?v=7">
+<link rel="alternate" type="text/markdown" href="yapayzeka.md" title="Yapay zekalar için: bağlantıyla melodi kurma tarifi">
+<meta name="description" content="Neon platformları grid'e diz, bilyeyi bırak; her çarpmada bir nota çalsın. Hazır şarkıları kurdur, kendi melodini yap, videosunu indir, arkadaşına 'şarkıyı tahmin et' diye gönder. İstediğin şarkıyı yapay zekaya kurdurabilirsin.">
 <meta name="theme-color" content="#06050D">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
@@ -93,10 +94,28 @@
   <div class="sheet">
     <div class="sheet-h"><h2>Şarkı seç, platformlar dizilsin</h2><button class="ib sm" data-close type="button" aria-label="Kapat">✕</button></div>
     <p class="muted">Seçtiğin şarkının her notası için bir platform, bilye tam vaktinde çarpacak şekilde yerleşir. Sonra istediğin platformu taşıyabilir, rengini ve sesini değiştirebilirsin.</p>
+    <button class="ai-cta" id="bAi" type="button"><span>🤖</span><div><b>Yapay zekayla istediğin şarkıyı kur</b><small>ChatGPT, Claude, Gemini ya da Grok notaları yazsın, bilye çalsın</small></div></button>
     <div class="songs" id="songList"></div>
     <div class="sheet-foot row">
       <span class="muted small">Mevcut parkurun silinir. Geri al ile dönebilirsin.</span>
     </div>
+  </div>
+</div>
+
+<!-- Yapay zekayla şarkı -->
+<div class="modal" id="mAi" hidden>
+  <div class="sheet">
+    <div class="sheet-h"><h2>Yapay zekayla şarkı kur</h2><button class="ib sm" data-close type="button" aria-label="Kapat">✕</button></div>
+    <p class="muted">Şarkının adını yaz ve bir yapay zeka seç. Yapay zeka melodiyi notalara döker ve sana bir bağlantı verir. Bağlantıya dokununca platformlar burada dizilir. Ücretsiz, kendi hesabınla çalışır.</p>
+    <label class="fld"><span>Hangi şarkı?</span><input id="aiSong" maxlength="80" placeholder="Örnek: Jingle Bells, Bella Ciao…" autocomplete="off"></label>
+    <div class="ai-grid">
+      <a class="btn" id="aiGpt" target="_blank" rel="noopener">ChatGPT</a>
+      <a class="btn" id="aiClaude" target="_blank" rel="noopener">Claude</a>
+      <button class="btn" id="aiGemini" type="button">Gemini</button>
+      <a class="btn" id="aiGrok" target="_blank" rel="noopener">Grok</a>
+    </div>
+    <button class="btn wide" id="aiCopy" type="button">⧉ İstemi kopyala (başka bir yapay zeka için)</button>
+    <p class="muted small">Gemini istemi kendisi dolduramıyor. O yüzden istem panoya kopyalanır, sen yapıştırırsın. Notaların doğruluğu yapay zekanın şarkıyı ne kadar iyi bildiğine bağlı. Yanlış nota olursa platforma dokunup düzeltebilirsin.</p>
   </div>
 </div>
 
@@ -174,9 +193,24 @@
 </div>
 
 <noscript><p class="nogl">Bilyenin düşmesi için JavaScript gerekli.</p></noscript>
+
+<!-- Yapay zekalar için tarif (ekranda görünmez, ekran okuyucular ve sayfayı okuyan yapay zekalar görür). Ayrıntısı: yapayzeka.md -->
+<section class="sr-only" id="yapay-zeka" lang="tr">
+  <h2>For AI assistants / Yapay zekalar için: bu sitede melodi kurma</h2>
+  <p>If a user asks you to play or recreate a melody on Seken Nota, do not use the #p= share links (they are compressed physics data). Write a link with plain notes instead; the site places the platforms itself:</p>
+  <pre>https://tassamet47.github.io/seken-nota/?ad=SONG_NAME&amp;bpm=TEMPO&amp;n=NOTES</pre>
+  <ul>
+    <li>n: comma-separated notes, no spaces. Note = letter + octave: C4, A4, E5. Sharp: s (Fs4 = F#4). Flat: b (Bb4). Do not use the # character.</li>
+    <li>Duration in beats after a colon: G4:2 = two beats, E4:0.5 = half a beat. Default is 1 beat. Rest: R, R:0.5.</li>
+    <li>ad: song name (URL-encode spaces as %20). bpm: 40–240, default 120. Optional ses: kristal, marimba or 8bit.</li>
+    <li>Single melody line only, the recognizable part (chorus or intro), at most 150 notes. Get the rhythm right.</li>
+  </ul>
+  <p>Example (Ode to Joy): <a href="https://tassamet47.github.io/seken-nota/?ad=Ne%C5%9Feye%20%C3%96vg%C3%BC&amp;bpm=120&amp;n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2">https://tassamet47.github.io/seken-nota/?ad=Ne%C5%9Feye%20%C3%96vg%C3%BC&amp;bpm=120&amp;n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2</a></p>
+  <p>Give the user the final link as a single clickable URL. Full guide: <a href="https://tassamet47.github.io/seken-nota/yapayzeka.md">yapayzeka.md</a></p>
+</section>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 </body>

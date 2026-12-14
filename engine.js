@@ -154,6 +154,36 @@ export function parseSong(str, transpose = 12) {
   return out;
 }
 
+/* ---------- Yapay zeka / bağlantı notaları: hoşgörülü okuyucu ----------
+   "E4,E4,F4,G4:2,R,C4" · diyez # s ♯ · bemol b ♭ · süre :2 :0.5 :1/2 · es R - P X
+   Do Re Mi Fa Sol La Si de olur. Oktav yazılmazsa bir öncekini kullanır.
+   Melodi, ortası Mi5-Fa5 civarına (hazır şarkılarla aynı bölge) gelecek şekilde oktav oktav kaydırılır. */
+const SOLF = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
+export function parseLoose(str, maxN = 400) {
+  const out = []; let b = 0, oct = 4;
+  for (const tok of String(str).split(/[\s,;|]+/)) {
+    if (!tok || out.length >= maxN) continue;
+    const [nm, ds] = tok.split(/[:*]/);
+    let d = 1;
+    if (ds) { const f = ds.split('/'); d = f.length === 2 ? parseFloat(f[0]) / parseFloat(f[1]) : parseFloat(ds); }
+    if (!(d > 0)) d = 1; d = Math.min(16, Math.max(0.125, d));
+    if (/^(r|-|p|x|_|rest)$/i.test(nm)) { b += d; continue; }
+    let mm = /^(do|re|mi|fa|sol|la|si)(#|s|♯|b|♭)?(-?\d)?$/i.exec(nm), idx;
+    if (mm) idx = SOLF[mm[1].toLocaleLowerCase('tr').replace('ı', 'i')];
+    else { mm = /^([A-Ga-g])(#|s|♯|b|♭)?(-?\d)?$/.exec(nm); if (!mm) continue; idx = NOTE_IDX[mm[1].toUpperCase()]; }
+    if (mm[3] !== undefined) oct = Math.max(0, Math.min(8, parseInt(mm[3])));
+    const acc = mm[2] ? (/[#s♯]/.test(mm[2]) ? 1 : -1) : 0;
+    out.push({ m: 12 * (oct + 1) + idx + acc, b, d });
+    b += d;
+  }
+  if (out.length) {
+    const ms = out.map(n => n.m).sort((a, c) => a - c), med = ms[ms.length >> 1];
+    const k = Math.round((77 - med) / 12);
+    for (const n of out) n.m = Math.max(36, Math.min(96, n.m + 12 * k));
+  }
+  return out;
+}
+
 /* ---------- Kurucu: notalar zamanında çalsın diye platformları dizer ---------- */
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function segPt(px, py, ax, ay, bx, by) {

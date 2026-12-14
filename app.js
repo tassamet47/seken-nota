@@ -1046,12 +1046,13 @@ function aiAfter() {
 function aiText(song) {
   const s = song || 'ŞARKI ADI';
   return `"${s}" şarkısının ana melodisini Seken Nota sitesinde çalacak bir bağlantı hazırla.\n\n` +
+    `Önce şarkıyı iyice araştır: internette şarkının piyano notalarını bul ("piano notes", "piano letter notes", "piyano notaları"), birkaç kaynağı karşılaştır ve piyanonun sağ el melodisini kullan. Şarkının en sevilen, herkesin tanıdığı kısmını seç (genelde nakarat ya da meşhur giriş), sadece ilk kıtayı değil. Ritmi de notalardan kontrol et.\n\n` +
     `Biçim: ${SITE}?ad=ŞARKI_ADI&bpm=TEMPO&n=NOTALAR\n` +
     `- NOTALAR virgülle ayrılır, boşluk yok. Her nota: harf + oktav (C4, A4, E5).\n` +
     `- Diyez için s yaz (Fs4 = Fa diyez 4), bemol için b (Bb4). # kullanma.\n` +
     `- Süre vuruş cinsinden, iki noktadan sonra: G4:2 = 2 vuruş, E4:0.5 = yarım vuruş. Yazılmazsa 1 vuruş.\n` +
     `- Es (sessizlik) için R yaz: R:1, R:0.5.\n` +
-    `- Tek ses, sadece tanınan ana melodi (nakarat ya da giriş), en fazla 150 nota. Ritmi doğru yaz, tanınabilirlik süreden gelir.\n` +
+    `- Tek ses (piyanonun sağ eli), en fazla 150 nota. Ritmi doğru yaz, tanınabilirlik süreden gelir.\n` +
     `- ad içindeki boşlukları %20 yap. bpm 40-240 arası.\n` +
     `Örnek: ${SITE}?ad=Ne%C5%9Feye%20%C3%96vg%C3%BC&bpm=120&n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2\n\n` +
     `Sonunda tek bir tıklanabilir bağlantı ver. Ayrıntılı tarif: ${SITE}yapayzeka.md`;

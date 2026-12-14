@@ -4,6 +4,16 @@ Seken Nota (https://tassamet47.github.io/seken-nota/) is a free browser toy: neo
 
 **Don't** try to build or edit `#p=` share links. They hold compressed physics coordinates and only the site can make them.
 
+## Before you write: research the song (important)
+
+The best results come from **piano notes**. Don't write the melody from memory if you can look it up.
+
+1. **Find the piano version.** If you can search the web, look for the song's piano notes first: search for "SONG piano notes", "SONG easy piano letter notes", "SONG piano tutorial notes" or "SONG sheet music", and on Turkish sources "SONG piyano notaları". Sites with letter notes (C D E F G…) and sheet music (MuseScore and similar) are good sources. Compare at least two sources and keep the version they agree on.
+2. **Use the right hand of the piano.** That is the melody line. Leave out the left hand, the chords and the accompaniment.
+3. **Pick the most loved part.** Choose the part people recognize and sing along to. That is usually the chorus or main hook; for some songs it's the famous intro riff. If you're unsure, check which part piano covers, tutorials and short videos use most often, and start there. Don't start with the verse just because it comes first.
+4. **Check the rhythm** against the sheet music or tutorial: note lengths, repeated notes, the pickup and the rests. A melody with the right notes but the wrong rhythm isn't recognizable.
+5. **If you can't browse,** write the best piano melody you know. Tell the user in one short line that it's from memory and a wrong note can be fixed by tapping that platform.
+
 ## Link format
 
 ```
@@ -30,8 +40,8 @@ https://tassamet47.github.io/seken-nota/?ad=SONG_NAME&bpm=TEMPO&n=NOTES
 
 ## Tips for a recognizable result
 
-1. One line only, the **main melody** (what someone would hum). No chords, no bass, no accompaniment.
-2. Use the most recognizable part: the chorus, the hook or the intro. **At most ~150 notes**; 20–80 is ideal.
+1. One line only, the **main melody** (the piano's right hand) (what someone would hum). No chords, no bass, no accompaniment.
+2. Use the **most loved, most recognizable part** (see the research steps above). **At most ~150 notes**; 20–80 is ideal.
 3. Get the rhythm right. Repeated notes need their own entries (`E4,E4,E4:2`). Durations carry the feel of the song.
 4. If the melody has a pickup (anacrusis), start with it.
 5. Give the user a **single clickable link** as the result. Optionally add one line on which part of the song it is.

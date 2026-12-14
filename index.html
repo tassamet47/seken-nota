@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=9">
 <link rel="alternate" type="text/markdown" href="yapayzeka.md" title="Yapay zekalar için: bağlantıyla melodi kurma tarifi">
 <meta name="description" content="Neon platformları grid'e diz, bilyeyi bırak; her çarpmada bir nota çalsın. Hazır şarkıları kurdur, kendi melodini yap, videosunu indir, arkadaşına 'şarkıyı tahmin et' diye gönder. İstediğin şarkıyı yapay zekaya kurdurabilirsin.">
 <meta name="theme-color" content="#06050D">
@@ -141,7 +141,9 @@
     <label class="tog"><input type="checkbox" id="vGray" checked><span>Platformlar renksiz başlasın, bilye dokundukça boyansın</span></label>
     <label class="tog"><input type="checkbox" id="vDark" checked><span>Etraf karanlık olsun, bilye gittiği yeri aydınlatsın</span></label>
     <div class="rng" id="vDarkBox"><span>Işık yarıçapı</span><input type="range" id="vRad" min="2" max="12" step="0.5" value="4.5" aria-label="Işık yarıçapı"><b id="vRadV">4.5</b><small>hücre</small></div>
+    <button class="btn lk-open" id="vLook" type="button">🎨 Bilyeyi, arka planı ve notaları özelleştir</button>
     <div class="share-row"><button class="btn" id="vPrev" type="button">▶ Önizle</button><button class="btn primary" id="vGo" type="button">● Kaydı başlat</button></div>
+    <div data-hg1-hub></div>
   </div>
 </div>
 
@@ -180,6 +182,7 @@
       <label class="tog"><input type="checkbox" id="mPath" checked><span>Bilyenin yolunu ve vuruşları göster</span></label>
       <label class="tog"><input type="checkbox" id="mSnap" checked><span>Grid'e yapıştır (serbest modda)</span></label>
       <label class="tog"><input type="checkbox" id="mFree"><span>Serbest mod: sıra yok, bilye gerçek fizikle düşer</span></label>
+      <button class="btn lk-open" id="mLook0" type="button">🎨 Görünümü özelleştir: bilye, arka plan, notalar</button>
       <button class="btn" id="mFrame" type="button">⌖ Parkuru ortala</button>
       <button class="btn" id="mHelp" type="button">? Nasıl çalışır</button>
       <button class="btn danger" id="mClear" type="button">🗑 Her şeyi temizle</button>
@@ -188,8 +191,40 @@
     <div class="sheet-foot">
       <p>Seken Nota reklamsız ve ücretsiz. Beğendiysen bir kahve ısmarlayabilirsin.</p>
       <a class="donate" href="https://www.shopier.com/TheGELISIM/54128400" target="_blank" rel="noopener">☕ Bir kahve ısmarla</a>
-      <p class="small muted">Her Gün 1 Proje · <a href="https://tassamet47.github.io/hergun1proje/" target="_blank" rel="noopener">diğer projeler</a></p>
+      <div data-hg1-hub></div>
     </div>
+  </div>
+</div>
+
+<!-- Görünüm -->
+<div class="modal" id="mLook" hidden>
+  <div class="sheet">
+    <div class="sheet-h"><h2>Görünümü özelleştir</h2><button class="ib sm" data-close type="button" aria-label="Kapat">✕</button></div>
+    <p class="muted lk-note">Seçimlerin bu cihazda saklanır. Yüklediğin görseller hiçbir yere gönderilmez, videona da aynen yansır.</p>
+    <h3>Bilye</h3>
+    <div class="lk-grid" id="lkBall">
+      <button type="button" data-v="cam"><i class="b-cam"></i><span>Cam</span></button>
+      <button type="button" data-v="ates"><i class="b-ates"></i><span>Ateş topu</span></button>
+      <button type="button" data-v="disko"><i class="b-disko"></i><span>Disko</span></button>
+      <button type="button" data-v="img"><i class="b-img"></i><span>Görselim</span></button>
+    </div>
+    <input type="file" id="lkBallFile" accept="image/*" hidden>
+    <h3>Arka plan</h3>
+    <div class="lk-grid" id="lkBg">
+      <button type="button" data-v="anomali"><i class="g-anomali"></i><span>Anomali</span></button>
+      <button type="button" data-v="gunbatimi"><i class="g-gunbatimi"></i><span>Gün batımı</span></button>
+      <button type="button" data-v="okyanus"><i class="g-okyanus"></i><span>Okyanus</span></button>
+      <button type="button" data-v="sade"><i class="g-sade"></i><span>Sade</span></button>
+      <button type="button" data-v="img"><i class="g-img"></i><span>Görselim</span></button>
+    </div>
+    <input type="file" id="lkBgFile" accept="image/*" hidden>
+    <div class="rng" id="lkDimBox" hidden><span>Karartma</span><input type="range" id="lkDim" min="0" max="85" step="5" value="35" aria-label="Arka plan karartma"><b id="lkDimV">35</b><small>%</small></div>
+    <h3>Nota şekli</h3>
+    <div class="seg" id="lkShape"><button type="button" data-v="cubuk">▬ Çubuk</button><button type="button" data-v="kapsul">⬭ Kapsül</button><button type="button" data-v="tup">━ Neon tüp</button><button type="button" data-v="kristal">⬣ Kristal</button></div>
+    <h3>Nota renkleri</h3>
+    <div class="seg" id="lkPal"><button type="button" data-v="neon">Neon</button><button type="button" data-v="pastel">Pastel</button><button type="button" data-v="buz">Buz</button></div>
+    <label class="tog"><input type="checkbox" id="lkGrid" checked><span>Arkadaki ızgarayı göster</span></label>
+    <div class="share-row"><button class="btn" id="lkReset" type="button">Varsayılana dön</button><button class="btn primary" data-close type="button">Tamam</button></div>
   </div>
 </div>
 
@@ -214,8 +249,45 @@
 </section>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
+<!-- HG1X:start — ortak blok: ana site kartı + parlayan destek butonları (tüm sitelerde aynı) -->
+<style id="hg1x-css">
+a[href*="shopier.com"]{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(135deg,#FFE27A 0%,#FFC53D 45%,#FF9F2E 100%)!important;color:#2B1700!important;-webkit-text-fill-color:#2B1700;font-weight:800!important;text-decoration:none!important;text-shadow:none!important;border-color:transparent!important;animation:hg1x-glow 2.4s ease-in-out infinite!important;transition:transform .15s}
+a[href*="shopier.com"] svg{color:#2B1700!important;stroke:#2B1700}
+a[href*="shopier.com"]::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-60%;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:skewX(-18deg);animation:hg1x-shine 3.2s ease-in-out infinite;pointer-events:none;z-index:2}
+a[href*="shopier.com"]:active{transform:scale(.96)}
+a[href*="shopier.com"].hg1x-bare{display:inline-flex;align-items:center;gap:.35em;padding:.55em 1.1em;border-radius:999px;margin-top:8px}
+@keyframes hg1x-glow{0%,100%{box-shadow:0 0 0 0 rgba(255,184,40,.65),0 4px 14px -4px rgba(255,140,0,.8)}50%{box-shadow:0 0 0 7px rgba(255,184,40,0),0 4px 22px -2px rgba(255,170,0,.95)}}
+@keyframes hg1x-shine{0%,55%{left:-60%}85%,100%{left:130%}}
+.hg1x-hub{display:flex;align-items:center;gap:12px;box-sizing:border-box;width:calc(100% - 4px);max-width:520px;margin:18px auto;padding:13px 14px;border-radius:18px;text-decoration:none!important;text-align:left;color:#FFF6DD;background:radial-gradient(120% 140% at 0% 0%,#2C2163 0%,#141034 55%,#0D0A1F 100%);border:1.5px solid rgba(255,197,61,.55);box-shadow:0 8px 26px -10px rgba(13,10,31,.75),inset 0 0 0 1px rgba(255,255,255,.04);font-family:inherit;line-height:1.25;-webkit-tap-highlight-color:transparent;transition:transform .15s}
+.hg1x-hub:active{transform:scale(.98)}
+.hg1x-hub span{display:block;margin:0;padding:0;background:none;border:0;box-shadow:none;text-transform:none;letter-spacing:normal;font-family:inherit}
+.hg1x-hub img{width:46px;height:46px;flex:0 0 46px;border-radius:12px;object-fit:cover;background:#0D0A1F}
+.hg1x-hub .hg1x-t{flex:1;min-width:0;display:flex!important;flex-direction:column;gap:3px}
+.hg1x-hub .hg1x-b{font-size:15px;font-weight:800;color:#FFC53D;letter-spacing:-.01em}
+.hg1x-hub .hg1x-s{font-size:12.5px;font-weight:500;color:rgba(255,246,221,.78)}
+.hg1x-hub .hg1x-ar{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#FFC53D!important;color:#0D0A1F;font-size:18px;font-weight:900;animation:hg1x-nudge 1.8s ease-in-out infinite}
+@keyframes hg1x-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){a[href*="shopier.com"],a[href*="shopier.com"]::after,.hg1x-hub .hg1x-ar{animation:none!important}a[href*="shopier.com"]{box-shadow:0 0 0 3px rgba(255,197,61,.35),0 4px 18px -4px rgba(255,150,0,.9)}}
+</style>
+<script>
+(function(){
+  var HUB='<a class="hg1x-hub" href="https://tassamet47.github.io/hergun1proje/" target="_blank" rel="noopener"><img src="https://tassamet47.github.io/hergun1proje/logo.webp" alt="" width="46" height="46" loading="lazy"><span class="hg1x-t"><span class="hg1x-b">Daha fazla eğlenceli ve eğitici site</span><span class="hg1x-s">Her Gün 1 Proje\'nin tüm sitelerine buradan ulaşabilirsin</span></span><span class="hg1x-ar" aria-hidden="true">→</span></a>';
+  function fill(){
+    document.querySelectorAll('[data-hg1-hub]:not([data-done])').forEach(function(el){el.innerHTML=HUB;el.setAttribute('data-done','')});
+    document.querySelectorAll('a[href*="shopier.com"]:not([data-hg1x])').forEach(function(a){
+      a.setAttribute('data-hg1x','');
+      var cs=getComputedStyle(a);
+      if(cs.display==='inline'&&parseFloat(cs.paddingLeft)<4)a.classList.add('hg1x-bare');
+    });
+  }
+  fill();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fill);
+  var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(fill,60)}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
+<!-- HG1X:end -->
 </body>
 </html>

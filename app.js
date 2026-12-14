@@ -16,6 +16,28 @@ const DRUM_HEX = ['#FF4D6D', '#FFD166', '#9BF6FF', '#F4A3FF'];
 const TYPE_HEX = { nota: null, akor: '#FFC93D', oktav: '#3DFFE0', yanki: '#4D7BFF', kayma: '#9DFF3D', ziplat: '#FF6A3D', zaman: '#FFEE3D', cam: '#BFF6FF', davul: '#FF4D6D', rampa: '#8C93B8' };
 const DEPTH = 0.7;
 const GREY = new THREE.Color(0x8a90a8), GREY_BODY = new THREE.Color(0x1c1e26);
+/* görünüm tercihleri (bilye:look) */
+const LOOK_DEF = { ball: 'cam', bg: 'anomali', dim: 35, shape: 'cubuk', pal: 'neon', grid: true };
+const LOOK = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem('bilye:look') || '{}'); } catch (e) { }
+  let bi = '', gi = ''; try { bi = localStorage.getItem('bilye:lookBall') || ''; gi = localStorage.getItem('bilye:lookBg') || ''; } catch (e) { }
+  return { ...LOOK_DEF, ...o, ballImg: bi, bgImg: gi }; })();
+const lookHex = hex => { if (LOOK.pal === 'neon') return hex; const c = new THREE.Color(hex);
+  if (LOOK.pal === 'pastel') c.lerp(new THREE.Color(0xffffff), 0.32); else if (LOOK.pal === 'buz') c.lerp(new THREE.Color(0x7fd8ff), 0.6);
+  return '#' + c.getHexString(); };
+function platGeo(L) {
+  const sh = LOOK.shape, TH = E.TH;
+  if (sh === 'kapsul') { const r = TH * 0.62; return new THREE.CapsuleGeometry(r, Math.max(0.01, L - 2 * r), 6, 18).rotateZ(Math.PI / 2); }
+  if (sh === 'tup') return new THREE.CylinderGeometry(TH * 0.32, TH * 0.32, L, 18, 1).rotateZ(Math.PI / 2);
+  if (sh === 'kristal') { const h = Math.min(0.16, L / 4), s = new THREE.Shape();
+    s.moveTo(-L / 2, 0); s.lineTo(-L / 2 + h, TH * 0.62); s.lineTo(L / 2 - h, TH * 0.62); s.lineTo(L / 2, 0); s.lineTo(L / 2 - h, -TH * 0.62); s.lineTo(-L / 2 + h, -TH * 0.62); s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: DEPTH * 0.8, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.012, bevelSegments: 1 }).translate(0, 0, -DEPTH * 0.4); }
+  return new RoundedBoxGeometry(L, TH, DEPTH, 2, 0.05);
+}
+function platEdges(L) {
+  if (LOOK.shape === 'cubuk') return new THREE.EdgesGeometry(new THREE.BoxGeometry(L + 0.02, E.TH + 0.02, DEPTH + 0.02));
+  if (LOOK.shape === 'kristal') return new THREE.EdgesGeometry(platGeo(L), 25);
+  return new THREE.BufferGeometry();
+}
 const platHex = p => p.t === 'davul' ? DRUM_HEX[p.p || 0] : p.t === 'rampa' ? '#8C93B8' : NOTE_HEX[((p.m % 12) + 12) % 12];
 
 /* ---------- durum ---------- */
@@ -228,14 +250,14 @@ ghost.visible = false; scene.add(ghost);
 
 /* ---------- platform meshleri ---------- */
 const meshes = new Map();
-const keyOf = p => `${p.t}|${p.L}|${p.m}|${p.p}`;
+const keyOf = p => `${p.t}|${p.L}|${p.m}|${p.p}|${LOOK.shape}|${LOOK.pal}`;
 function makeMesh(p) {
-  const hex = platHex(p), col = new THREE.Color(hex), g = new THREE.Group();
+  const hex = lookHex(platHex(p)), col = new THREE.Color(hex), g = new THREE.Group();
   const mat = p.t === 'cam'
     ? new THREE.MeshPhysicalMaterial({ color: col.clone().lerp(new THREE.Color(0xffffff), 0.6), emissive: col, emissiveIntensity: 0.4, transparent: true, opacity: 0.5, roughness: 0.05, clearcoat: 1 })
     : new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.22), emissive: col, emissiveIntensity: 0.8, roughness: 0.35, metalness: 0.2 });
-  const bodyM = new THREE.Mesh(new RoundedBoxGeometry(p.L, E.TH, DEPTH, 2, 0.05), mat);
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(p.L + 0.02, E.TH + 0.02, DEPTH + 0.02)), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
+  const bodyM = new THREE.Mesh(platGeo(p.L), mat);
+  const edges = new THREE.LineSegments(platEdges(p.L), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
   g.add(bodyM, edges);
   let spr = null;
   if (p.t !== 'nota') {
@@ -723,6 +745,7 @@ function loop() {
     lightCol.lerp(LOOPC, run.back); ballLight.color.copy(lightCol);
   }
   if (mode === 'play') { core.material.color.copy(lightCol).lerp(WHITE, 0.45); halo.material.color.copy(lightCol).lerp(WHITE, 0.3); } else { core.material.color.set(0x9fc4ff); halo.material.color.set(0x5f7fbf); }
+  ballLookFrame(dt, T);
   ballLight.position.set(bp.x, bp.y, 1.0 + bz);
   if (mode === 'play') ballLight.intensity += (4 - ballLight.intensity) * Math.min(1, dt * 3);
 
@@ -802,6 +825,7 @@ function loop() {
   amb.intensity = 0.7 - darkOn * 0.6; dir.intensity = 0.6 - darkOn * 0.55;
   ballLight.distance = 9 + (((run && run.light) || 4) * 1.4 - 9) * darkOn;
   for (const g of [grid, grid2]) { const u = g.material.uniforms; u.uLOn.value = darkOn; u.uLR.value = (run && run.light) || 4; u.uBall.value.set(ball.position.x, ball.position.y); }
+  fitBg();
   composer.render();
   if (rec) recFrame();
   if (rec && rec.pending) { rec.pending = false; rec.mr.start(250); rec.a0 = snd.now; rec.t0 = performance.now(); if (run && run.ret) loopTiming(); }
@@ -1173,6 +1197,143 @@ async function boot() {
   }
   if (!localStorage.getItem('bilye:hint')) setTimeout(() => { setHintText(); $('hint').hidden = false; }, document.getElementById('hgi') ? 2900 : 300);
 }
+/* ---------- GÖRÜNÜM: bilye, arka plan, nota şekli ve renkleri (her şey bu cihazda) ---------- */
+const lkGlass = ball.children[0];
+const fireTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, '#fff3a0'); g.addColorStop(0.35, '#ffb52a'); g.addColorStop(0.7, '#ff5a12'); g.addColorStop(1, '#c4160a');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(255,${200 + Math.random() * 55 | 0},120,${Math.random() * 0.35})`; x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 9, 0, 7); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; })();
+const lkFire = new THREE.Mesh(new THREE.SphereGeometry(E.RB, 40, 28), new THREE.MeshBasicMaterial({ map: fireTex, color: 0xffffff }));
+const lkDisco = new THREE.Mesh(new THREE.IcosahedronGeometry(E.RB, 2), new THREE.MeshStandardMaterial({ color: 0xdfe4ff, metalness: 1, roughness: 0.18, flatShading: true, emissive: 0x2a2f55, emissiveIntensity: 0.6, envMapIntensity: 3 }));
+const lkSpr = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+lkSpr.scale.set(E.RB * 2.3, E.RB * 2.3, 1);
+for (const m of [lkFire, lkDisco, lkSpr]) { m.visible = false; ball.add(m); }
+const lkImgCache = {};
+function lkImg(src) { return lkImgCache[src] || (lkImgCache[src] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; })); }
+
+function applyBallLook() {
+  const k = LOOK.ball === 'img' && !LOOK.ballImg ? 'cam' : LOOK.ball;
+  lkGlass.visible = core.visible = k === 'cam';
+  lkFire.visible = k === 'ates'; lkDisco.visible = k === 'disko'; lkSpr.visible = k === 'img';
+  if (k === 'img') lkImg(LOOK.ballImg).then(i => { const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; if (lkSpr.material.map) lkSpr.material.map.dispose(); lkSpr.material.map = t; lkSpr.material.needsUpdate = true; }).catch(() => { });
+}
+function ballLookFrame(dt, T) {
+  if (lkFire.visible) { fireTex.offset.x = (fireTex.offset.x + dt * 0.35) % 1; lkFire.scale.setScalar(1 + 0.05 * Math.sin(T * 17)); halo.material.color.set(0xff8a2a); halo.scale.set(1.25, 1.25, 1); }
+  else if (lkSpr.visible) { lkSpr.material.rotation = ball.rotation.z; halo.scale.set(0.75, 0.75, 1); }
+  else halo.scale.set(0.9, 0.9, 1);
+  if (lkDisco.visible) lkDisco.rotation.y += dt * 1.5;
+}
+
+/* arka plan */
+const LK_BG_COL = { anomali: 0x06050d, gunbatimi: 0x1a0826, okyanus: 0x021522, sade: 0x050507, img: 0x050507 };
+function paintBg(kind) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1820; const x = c.getContext('2d'), W = c.width, H = c.height;
+  if (kind === 'gunbatimi') {
+    let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#12052a'); g.addColorStop(0.45, '#4a0f5c'); g.addColorStop(0.62, '#b0235e'); g.addColorStop(0.64, '#1a0826'); g.addColorStop(1, '#0a0414');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 140; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.6})`; x.fillRect(Math.random() * W, Math.random() * H * 0.5, 2, 2); }
+    const cy = H * 0.6, r = 300; x.save(); x.beginPath(); x.rect(0, 0, W, cy + 4); x.clip();
+    g = x.createLinearGradient(0, cy - r, 0, cy); g.addColorStop(0, '#ffe76a'); g.addColorStop(1, '#ff3d7f'); x.fillStyle = g; x.beginPath(); x.arc(W / 2, cy, r, 0, 7); x.fill();
+    x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 7; i++) x.fillRect(0, cy - 30 - i * 34, W, 5 + i * 1.6); x.restore();
+    x.strokeStyle = 'rgba(255,61,203,.55)'; x.lineWidth = 2;
+    for (let i = 1; i < 16; i++) { const y = cy + Math.pow(i / 16, 2) * (H - cy); x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke(); }
+    for (let i = -12; i <= 12; i++) { x.beginPath(); x.moveTo(W / 2 + i * 14, cy); x.lineTo(W / 2 + i * 150, H); x.stroke(); }
+  } else if (kind === 'okyanus') {
+    let g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#06465a'); g.addColorStop(0.35, '#032a40'); g.addColorStop(1, '#01070f');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 9; i++) { const sx = W * (0.1 + Math.random() * 0.8), w = 30 + Math.random() * 90; g = x.createLinearGradient(0, 0, 0, H * 0.85); g.addColorStop(0, 'rgba(150,240,255,.09)'); g.addColorStop(1, 'rgba(150,240,255,0)');
+      x.fillStyle = g; x.beginPath(); x.moveTo(sx, 0); x.lineTo(sx + w, 0); x.lineTo(sx + w * 3 + 200, H * 0.85); x.lineTo(sx - 120, H * 0.85); x.fill(); }
+    for (let i = 0; i < 90; i++) { const r = 2 + Math.random() * 10; x.strokeStyle = `rgba(190,245,255,${0.1 + Math.random() * 0.35})`; x.lineWidth = 1.5; x.beginPath(); x.arc(Math.random() * W, Math.random() * H, r, 0, 7); x.stroke(); }
+  } else { x.fillStyle = '#050507'; x.fillRect(0, 0, W, H); }
+  return c;
+}
+let lkBgTex = null, lkBgTok = 0;
+function setBgTex(src) {
+  if (lkBgTex) lkBgTex.dispose();
+  lkBgTex = new THREE.CanvasTexture(src); lkBgTex.colorSpace = THREE.SRGBColorSpace; scene.background = lkBgTex;
+}
+async function applyBg() {
+  const tok = ++lkBgTok, k = LOOK.bg === 'img' && !LOOK.bgImg ? 'anomali' : LOOK.bg;
+  sky.visible = k === 'anomali';
+  scene.fog.color.setHex(LK_BG_COL[k]);
+  if (k === 'anomali') { if (lkBgTex) { lkBgTex.dispose(); lkBgTex = null; } scene.background = new THREE.Color(0x06050d); return; }
+  if (k !== 'img') return setBgTex(paintBg(k));
+  try {
+    const i = await lkImg(LOOK.bgImg); if (tok !== lkBgTok) return;
+    const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d');
+    x.drawImage(i, 0, 0); x.fillStyle = `rgba(0,0,0,${LOOK.dim / 100})`; x.fillRect(0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height).data; let r = 0, g = 0, b = 0, n = 0; for (let j = 0; j < d.length; j += 4 * 97) { r += d[j]; g += d[j + 1]; b += d[j + 2]; n++; }
+    scene.fog.color.setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace);
+    setBgTex(c);
+  } catch (e) { }
+}
+const lkSize = new THREE.Vector2();
+function fitBg() {
+  const t = scene.background; if (!t || !t.isTexture || !t.image) return;
+  renderer.getSize(lkSize); const ca = lkSize.x / lkSize.y, ia = t.image.width / t.image.height;
+  if (ca > ia) { t.repeat.set(1, ia / ca); t.offset.set(0, (1 - ia / ca) / 2); } else { t.repeat.set(ca / ia, 1); t.offset.set((1 - ca / ia) / 2, 0); }
+  scene.backgroundIntensity = 1 - darkOn * 0.6;
+}
+
+function applyLook() {
+  applyBallLook(); applyBg();
+  grid.visible = grid2.visible = LOOK.grid;
+  syncMeshes();
+}
+function saveLook() {
+  const { ballImg, bgImg, ...rest } = LOOK;
+  try { localStorage.setItem('bilye:look', JSON.stringify(rest)); } catch (e) { }
+  for (const [k, v] of [['bilye:lookBall', ballImg], ['bilye:lookBg', bgImg]]) {
+    try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { toast('Görsel bu cihazın hafızasına sığmadı; sayfa açık kaldıkça kullanılacak.'); }
+  }
+}
+
+/* dosyadan görsel: hiçbir yere yüklenmez, tarayıcıda küçültülür */
+function fileImg(file) { return new Promise((ok, no) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { ok(i); setTimeout(() => URL.revokeObjectURL(u), 1000); }; i.onerror = () => { no(); URL.revokeObjectURL(u); }; i.src = u; }); }
+async function ballFromFile(file) {
+  const i = await fileImg(file), S2 = 256, c = document.createElement('canvas'); c.width = c.height = S2; const x = c.getContext('2d');
+  const s = Math.min(i.naturalWidth, i.naturalHeight);
+  x.beginPath(); x.arc(S2 / 2, S2 / 2, S2 / 2 - 2, 0, 7); x.clip();
+  x.drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, S2, S2);
+  let g = x.createRadialGradient(S2 * 0.36, S2 * 0.3, 4, S2 / 2, S2 / 2, S2 / 2); g.addColorStop(0, 'rgba(255,255,255,.45)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.85, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.45)');
+  x.fillStyle = g; x.fillRect(0, 0, S2, S2);
+  return c.toDataURL('image/png');
+}
+async function bgFromFile(file) {
+  const i = await fileImg(file), m = 1440, k = Math.min(1, m / Math.max(i.naturalWidth, i.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+  c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+/* panel */
+function lookUI() {
+  for (const [id, key] of [['lkBall', 'ball'], ['lkBg', 'bg'], ['lkShape', 'shape'], ['lkPal', 'pal']])
+    $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === LOOK[key] && (b.dataset.v !== 'img' || !!LOOK[key === 'ball' ? 'ballImg' : 'bgImg'])));
+  const bi = $('lkBall').querySelector('[data-v=img] i'), gi = $('lkBg').querySelector('[data-v=img] i');
+  bi.style.backgroundImage = LOOK.ballImg ? `url(${LOOK.ballImg})` : ''; bi.classList.toggle('has', !!LOOK.ballImg);
+  gi.style.backgroundImage = LOOK.bgImg ? `url(${LOOK.bgImg})` : ''; gi.classList.toggle('has', !!LOOK.bgImg);
+  $('lkDimBox').hidden = !(LOOK.bg === 'img' && LOOK.bgImg);
+  $('lkDim').value = LOOK.dim; $('lkDimV').textContent = LOOK.dim; $('lkGrid').checked = LOOK.grid;
+}
+function lookSet(patch) { Object.assign(LOOK, patch); saveLook(); applyLook(); lookUI(); }
+const lkPick = (id, key, fileId) => $(id).addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.v === 'img') { const img = LOOK[key === 'ball' ? 'ballImg' : 'bgImg']; if (!img || LOOK[key] === 'img') return $(fileId).click(); }
+  lookSet({ [key]: b.dataset.v });
+});
+lkPick('lkBall', 'ball', 'lkBallFile'); lkPick('lkBg', 'bg', 'lkBgFile'); lkPick('lkShape', 'shape'); lkPick('lkPal', 'pal');
+$('lkBallFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { lookSet({ ball: 'img', ballImg: await ballFromFile(f) }); toast('Bilyen hazır!'); } catch (er) { toast('Bu görsel açılamadı. JPG ya da PNG dene.'); } };
+$('lkBgFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { lookSet({ bg: 'img', bgImg: await bgFromFile(f) }); toast('Arka planın hazır!'); } catch (er) { toast('Bu görsel açılamadı. JPG ya da PNG dene.'); } };
+let lkDimT; $('lkDim').oninput = e => { LOOK.dim = +e.target.value; $('lkDimV').textContent = LOOK.dim; clearTimeout(lkDimT); lkDimT = setTimeout(() => { saveLook(); applyBg(); }, 120); };
+$('lkGrid').onchange = e => lookSet({ grid: e.target.checked });
+$('lkReset').onclick = () => { lookSet({ ...LOOK_DEF, ballImg: '', bgImg: '' }); toast('Varsayılan görünüme dönüldü.'); };
+const openLook = () => { lookUI(); openModal('mLook'); };
+$('mLook0').onclick = openLook; $('vLook').onclick = openLook;
+applyLook();
+
 setEditCam(true);
 requestAnimationFrame(loop);
 boot();

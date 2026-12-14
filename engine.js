@@ -432,8 +432,8 @@ export function seqZone(plats, bpm, k, o = {}) {
   if (tl) { const lim = Math.floor(s.t[i] * 120) - 6; for (let j = Math.floor(s.t[0] * 120); j < lim; j += 2) arc.push(tl.pts[j * 2], tl.pts[j * 2 + 1]); }
   const short = T < 0.25, vmax = short ? 15 : VMAX, ar = Math.max(0.85, (o.L || 1.5) / 2 + 0.2);
   const out = [], R = o.range || Math.min(10, VMAX * T + 0.5 * G * T * T + 1.5);
-  const x0 = Math.round((P0.x - R) * 2) / 2, y0 = Math.round((P0.y - R * 1.4) * 2) / 2;
-  for (let x = x0; x <= P0.x + R; x += 0.5) for (let y = y0; y <= P0.y + R * 0.5; y += 0.5) {
+  const x0 = Math.round((P0.x - R) * 2) / 2, y0 = Math.round((P0.y - R * (o.up ? 0.6 : 1.4)) * 2) / 2, yTop = P0.y + R * (o.up ? 1.1 : 0.5);
+  for (let x = x0; x <= P0.x + R; x += 0.5) for (let y = y0; y <= yTop; y += 0.5) {
     if (Math.hypot(x - P0.x, y - P0.y) < (short ? 0.9 : 1.2)) continue;
     const ex = x, ey = y + RC, ox = (ex - hx) / T, oy = (ey - hy + 0.5 * G * T * T) / T, sp = Math.hypot(ox, oy);
     if (sp > vmax || sp < 1.2) continue;
@@ -464,7 +464,7 @@ export function seqZone(plats, bpm, k, o = {}) {
 }
 
 export function buildSeq(notes, o = {}) {
-  const bpm = o.bpm || 120, spb = 60 / bpm, rng = mulberry((o.seed || 1) * 7919 + 5), N = notes.length, plats = [];
+  const up = !!o.up, bpm = o.bpm || 120, spb = 60 / bpm, rng = mulberry((o.seed || 1) * 7919 + 5), N = notes.length, plats = [];
   let dir = rng() < 0.5 ? -1 : 1;
   for (let i = 0; i < N; i++) {
     let d = i < N - 1 ? Math.max(0.25, notes[i + 1].b - notes[i].b) : 1, t = notes[i].t || 'nota', pp = notes[i].p || 0;
@@ -477,18 +477,18 @@ export function buildSeq(notes, o = {}) {
     if (i > 0) {
       const prev = plats[i - 1], T = (prev.d || 1) * spb;
       if (prev.x > 3) dir = -1; else if (prev.x < -3) dir = 1; else if (rng() < 0.3) dir = -dir;
-      const tdx = dir * (1.1 + 1.6 * Math.min(T, 1.1)), tdy = -(0.4 + 1.2 * Math.min(T, 1.5));
-      const cands = seqZone(plats, bpm, i, { L }).map(c => ({ ...c, sc: Math.abs(c.x - prev.x - tdx) + Math.abs(c.y - prev.y - tdy) * 1.2 + (1 - c.q) * 1.5 + rng() * 0.8 }))
+      const tdx = dir * (1.1 + 1.6 * Math.min(T, 1.1)), tdy = up ? 0.5 + 1.1 * Math.min(T, 1.2) : -(0.4 + 1.2 * Math.min(T, 1.5));
+      const cands = seqZone(plats, bpm, i, { L, up }).map(c => ({ ...c, sc: Math.abs(c.x - prev.x - tdx) + Math.abs(c.y - prev.y - tdy) * 1.2 + (1 - c.q) * 1.5 + rng() * 0.8 }))
         .sort((a, b) => a.sc - b.sc);
       let best = null;
       for (const c of cands.slice(0, 12)) {       // bir adım ileri bak: sonraki notaya yer kalıyor mu?
         if (i === N - 1) { best = c; break; }
         plats.push(qp({ t, x: c.x, y: c.y, a: 0, L, m: notes[i].m, p: pp, d }));
-        const z = seqZone(plats, bpm, i + 1, { L: 1.2 }); plats.pop();
+        const z = seqZone(plats, bpm, i + 1, { L: 1.2, up }); plats.pop();
         if (z.length >= 4) { best = c; break; }
       }
       if (!best) best = cands[0];
-      if (best) { x = best.x; y = best.y; } else { x = prev.x + dir * 1.5; y = prev.y - 2; }
+      if (best) { x = best.x; y = best.y; } else { x = prev.x + dir * 1.5; y = prev.y + (up ? 1 : -2); }
     }
     plats.push(qp({ t, x, y, a: 0, L, m: notes[i].m, p: pp, d }));
   }

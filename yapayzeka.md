@@ -30,6 +30,7 @@ https://tassamet47.github.io/seken-nota/?n=NOTES&bpm=TEMPO&ad=SONG_NAME
 | `bpm` | no | Tempo, 40–240, default 120. Use the song's real tempo (quarter note = 1 beat). |
 | `ad` | no | Song name shown to the user. **URL-encode it** (space = `%20`, `ş` = `%C5%9F`, `ı` = `%C4%B1`, `ü` = `%C3%BC`, …). Max 40 characters. |
 | `ses` | no | Sound: `kristal` (default), `marimba` or `8bit`. |
+| `yon` | no | Direction: `yukari` makes the ball climb upward from platform to platform instead of falling. Leave it out to fall (default). Climbing works best on notes of half a beat or longer; very fast runs stay level or dip a little. |
 
 ## Writing notes (`n`)
 

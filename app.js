@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import * as E from './engine.js?v=7';
+import * as E from './engine.js?v=8';
 import { Sound, INSTS } from './audio.js?v=4';
 
 const $ = id => document.getElementById(id);
@@ -946,7 +946,7 @@ async function buildSong(song, o = {}) {
   const notes = song.notes || E.parseSong(song.n);
   let best = null, bpm = o.bpm || song.bpm; const base = (seeds[song.id] = (seeds[song.id] || 0) + 1);
   if (S.seq) for (let at = 0; at < 8; at++) {
-    const r = E.buildSeq(notes, { bpm, seed: base * 10 + at }), bad = E.seqTimeline(r.plats, bpm).bad.length;
+    const r = E.buildSeq(notes, { bpm, seed: base * 10 + at, up: !!song.up }), bad = E.seqTimeline(r.plats, bpm).bad.length;
     $('busyBar').style.width = Math.round((at + 1) / 8 * 100) + '%';
     if (!best || bad < best.bad) best = { ...r, bpm, bad };
     if (!bad) break;
@@ -1115,7 +1115,8 @@ function readAiLink() {
   for (let i = 1; i < notes.length; i++) { const gap = notes[i].b - cut - notes[i - 1].b; if (gap > maxB) cut += gap - maxB; notes[i].b -= cut; }
   const si = String(q.ses || q.inst || q.enstruman || '').toLowerCase();
   const inst = /marimba/.test(si) ? 1 : /8|bit|retro|chip/.test(si) ? 2 : /kristal|crystal/.test(si) ? 0 : -1;
-  return { id: 'ai', ad: String(q.ad || q.name || q.title || q.sarki || '').trim().slice(0, 40), alt: '', zor: 'ORTA', bpm, want, notes, inst };
+  const up = /yukar|up|cik|çık|yuksel|yüksel/.test(String(q.yon || q.yön || q.dir || '').toLowerCase());
+  return { id: 'ai', up, ad: String(q.ad || q.name || q.title || q.sarki || '').trim().slice(0, 40), alt: '', zor: 'ORTA', bpm, want, notes, inst };
 }
 async function openAiSong(song) {
   aiSong = song; guest = true; S.seq = true; S.start = { x: 0, y: 0 };

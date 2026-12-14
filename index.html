@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <link rel="alternate" type="text/markdown" href="yapayzeka.md" title="Yapay zekalar için: bağlantıyla melodi kurma tarifi">
 <meta name="description" content="Neon platformları grid'e diz, bilyeyi bırak; her çarpmada bir nota çalsın. Hazır şarkıları kurdur, kendi melodini yap, videosunu indir, arkadaşına 'şarkıyı tahmin et' diye gönder. İstediğin şarkıyı yapay zekaya kurdurabilirsin.">
 <meta name="theme-color" content="#06050D">
@@ -220,7 +220,9 @@
     <input type="file" id="lkBgFile" accept="image/*" hidden>
     <div class="rng" id="lkDimBox" hidden><span>Karartma</span><input type="range" id="lkDim" min="0" max="85" step="5" value="35" aria-label="Arka plan karartma"><b id="lkDimV">35</b><small>%</small></div>
     <h3>Nota şekli</h3>
-    <div class="seg" id="lkShape"><button type="button" data-v="cubuk">▬ Çubuk</button><button type="button" data-v="kapsul">⬭ Kapsül</button><button type="button" data-v="tup">━ Neon tüp</button><button type="button" data-v="kristal">⬣ Kristal</button></div>
+    <div class="seg" id="lkShape"><button type="button" data-v="cubuk">▬ Çubuk</button><button type="button" data-v="kapsul">⬭ Kapsül</button><button type="button" data-v="tup">━ Neon tüp</button><button type="button" data-v="kristal">⬣ Kristal</button><button type="button" data-v="img" class="lk-imgbtn"><i></i>Görselim</button></div>
+    <input type="file" id="lkNoteFile" accept="image/*" hidden>
+    <p class="muted lk-note" id="lkNoteTip" hidden>Görselin her notanın altına yerleşir; bilye üstteki renkli çizgiye çarpar. Arkası saydam PNG en güzel sonucu verir.</p>
     <h3>Nota renkleri</h3>
     <div class="seg" id="lkPal"><button type="button" data-v="neon">Neon</button><button type="button" data-v="pastel">Pastel</button><button type="button" data-v="buz">Buz</button></div>
     <label class="tog"><input type="checkbox" id="lkGrid" checked><span>Arkadaki ızgarayı göster</span></label>
@@ -249,7 +251,7 @@
 </section>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 <!-- HG1X:start — ortak blok: ana site kartı + parlayan destek butonları (tüm sitelerde aynı) -->

@@ -19,13 +19,16 @@ const GREY = new THREE.Color(0x8a90a8), GREY_BODY = new THREE.Color(0x1c1e26);
 /* görünüm tercihleri (bilye:look) */
 const LOOK_DEF = { ball: 'cam', bg: 'anomali', dim: 35, shape: 'cubuk', pal: 'neon', grid: true };
 const LOOK = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem('bilye:look') || '{}'); } catch (e) { }
-  let bi = '', gi = ''; try { bi = localStorage.getItem('bilye:lookBall') || ''; gi = localStorage.getItem('bilye:lookBg') || ''; } catch (e) { }
-  return { ...LOOK_DEF, ...o, ballImg: bi, bgImg: gi }; })();
+  let bi = '', gi = '', ni = ''; try { bi = localStorage.getItem('bilye:lookBall') || ''; gi = localStorage.getItem('bilye:lookBg') || ''; ni = localStorage.getItem('bilye:lookNote') || ''; } catch (e) { }
+  return { ...LOOK_DEF, ...o, ballImg: bi, bgImg: gi, noteImg: ni }; })();
+let LK_NOTE_TEX = null, LK_NOTE_V = 0;   // yüklenen nota görseli (yüklenince LK_NOTE_V artar, platformlar yeniden kurulur)
+const lkShape = () => LOOK.shape === 'img' ? (LK_NOTE_TEX ? 'img' : 'tup') : LOOK.shape;
 const lookHex = hex => { if (LOOK.pal === 'neon') return hex; const c = new THREE.Color(hex);
   if (LOOK.pal === 'pastel') c.lerp(new THREE.Color(0xffffff), 0.32); else if (LOOK.pal === 'buz') c.lerp(new THREE.Color(0x7fd8ff), 0.6);
   return '#' + c.getHexString(); };
 function platGeo(L) {
-  const sh = LOOK.shape, TH = E.TH;
+  const sh = lkShape(), TH = E.TH;
+  if (sh === 'img') return new THREE.CylinderGeometry(TH * 0.2, TH * 0.2, L, 14, 1).rotateZ(Math.PI / 2);
   if (sh === 'kapsul') { const r = TH * 0.62; return new THREE.CapsuleGeometry(r, Math.max(0.01, L - 2 * r), 6, 18).rotateZ(Math.PI / 2); }
   if (sh === 'tup') return new THREE.CylinderGeometry(TH * 0.32, TH * 0.32, L, 18, 1).rotateZ(Math.PI / 2);
   if (sh === 'kristal') { const h = Math.min(0.16, L / 4), s = new THREE.Shape();
@@ -34,8 +37,8 @@ function platGeo(L) {
   return new RoundedBoxGeometry(L, TH, DEPTH, 2, 0.05);
 }
 function platEdges(L) {
-  if (LOOK.shape === 'cubuk') return new THREE.EdgesGeometry(new THREE.BoxGeometry(L + 0.02, E.TH + 0.02, DEPTH + 0.02));
-  if (LOOK.shape === 'kristal') return new THREE.EdgesGeometry(platGeo(L), 25);
+  if (lkShape() === 'cubuk') return new THREE.EdgesGeometry(new THREE.BoxGeometry(L + 0.02, E.TH + 0.02, DEPTH + 0.02));
+  if (lkShape() === 'kristal') return new THREE.EdgesGeometry(platGeo(L), 25);
   return new THREE.BufferGeometry();
 }
 const platHex = p => p.t === 'davul' ? DRUM_HEX[p.p || 0] : p.t === 'rampa' ? '#8C93B8' : NOTE_HEX[((p.m % 12) + 12) % 12];
@@ -250,7 +253,7 @@ ghost.visible = false; scene.add(ghost);
 
 /* ---------- platform meshleri ---------- */
 const meshes = new Map();
-const keyOf = p => `${p.t}|${p.L}|${p.m}|${p.p}|${LOOK.shape}|${LOOK.pal}`;
+const keyOf = p => `${p.t}|${p.L}|${p.m}|${p.p}|${lkShape()}|${LOOK.pal}|${LK_NOTE_V}`;
 function makeMesh(p) {
   const hex = lookHex(platHex(p)), col = new THREE.Color(hex), g = new THREE.Group();
   const mat = p.t === 'cam'
@@ -259,12 +262,21 @@ function makeMesh(p) {
   const bodyM = new THREE.Mesh(platGeo(p.L), mat);
   const edges = new THREE.LineSegments(platEdges(p.L), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
   g.add(bodyM, edges);
+  let img = null;
+  if (lkShape() === 'img') {   // görsel, üst kenarı bilyenin çarptığı yüzeyde olacak şekilde aşağı sarkar; oranı bozulmadan kırpılır
+    const ia = LK_NOTE_TEX.image.width / LK_NOTE_TEX.image.height, H = Math.min(0.9, Math.max(0.3, p.L / ia)), pa = p.L / H;
+    const t = LK_NOTE_TEX.clone(); t.needsUpdate = true;
+    if (pa > ia) { t.repeat.set(1, ia / pa); t.offset.set(0, (1 - ia / pa) / 2); } else { t.repeat.set(pa / ia, 1); t.offset.set((1 - pa / ia) / 2, 0); }
+    const im = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    im.userData.lkTex = true;
+    img = new THREE.Mesh(new THREE.PlaneGeometry(p.L, H), im); img.position.set(0, E.TH * 0.2 - H / 2, 0); img.renderOrder = 1; g.add(img);
+  }
   let spr = null;
   if (p.t !== 'nota') {
     spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: symTex(E.TYPES[p.t].sym, hex), transparent: true, depthWrite: false }));
     spr.scale.set(0.42, 0.42, 1); spr.position.set(0, 0.36, 0); g.add(spr);
   }
-  g.userData = { key: keyOf(p), mat, edges, spr, col, bodyCol: mat.color.clone(), op: mat.opacity, flash: 0, lit: 0, broken: false, cm: 1 };
+  g.userData = { key: keyOf(p), mat, edges, spr, img, col, bodyCol: mat.color.clone(), op: mat.opacity, flash: 0, lit: 0, broken: false, cm: 1 };
   scene.add(g); return g;
 }
 function syncMeshes() {
@@ -277,7 +289,7 @@ function syncMeshes() {
   }
   for (const [id, m] of meshes) if (!seen.has(id)) { disposeMesh(m); meshes.delete(id); }
 }
-function disposeMesh(m) { scene.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+function disposeMesh(m) { scene.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.userData.lkTex) o.material.map.dispose(); o.material.dispose(); } }); }
 
 /* ---------- akış hesabı ---------- */
 let hitSet = new Set();
@@ -780,6 +792,7 @@ function loop() {
     ud.mat.emissiveIntensity = (base + ud.flash * 1.4) * lf;
     ud.edges.material.opacity = (editing ? 0.9 : 0.35 + 0.6 * litF) * lf * bf;
     if (ud.spr) ud.spr.material.opacity = lf;
+    if (ud.img) { ud.img.material.color.setScalar((0.3 + 0.7 * ud.cm) * lf * (1 + ud.flash * 0.5)); ud.img.material.opacity = bf; }
     ud.mat.color.copy(GREY_BODY).lerp(ud.bodyCol, ud.cm).multiplyScalar(lf); ud.mat.envMapIntensity = lf; if (p.t === 'cam') ud.mat.opacity = ud.op * lf * bf;
     if (ud.spr) ud.spr.visible = editing || p.t === 'zaman' || p.t === 'ziplat';
     const sc = 1 + ud.flash * 0.08; m.scale.set(1, sc, sc);
@@ -1277,15 +1290,22 @@ function fitBg() {
   scene.backgroundIntensity = 1 - darkOn * 0.6;
 }
 
+let lkNoteSrc = '';
+function applyNoteImg() {
+  if (!LOOK.noteImg) { if (LK_NOTE_TEX) { LK_NOTE_TEX.dispose(); LK_NOTE_TEX = null; LK_NOTE_V++; } lkNoteSrc = ''; return; }
+  if (lkNoteSrc === LOOK.noteImg) return; lkNoteSrc = LOOK.noteImg;
+  lkImg(LOOK.noteImg).then(i => { if (lkNoteSrc !== LOOK.noteImg) return; if (LK_NOTE_TEX) LK_NOTE_TEX.dispose();
+    LK_NOTE_TEX = new THREE.Texture(i); LK_NOTE_TEX.colorSpace = THREE.SRGBColorSpace; LK_NOTE_TEX.needsUpdate = true; LK_NOTE_V++; syncMeshes(); }).catch(() => { });
+}
 function applyLook() {
-  applyBallLook(); applyBg();
+  applyBallLook(); applyBg(); applyNoteImg();
   grid.visible = grid2.visible = LOOK.grid;
   syncMeshes();
 }
 function saveLook() {
-  const { ballImg, bgImg, ...rest } = LOOK;
+  const { ballImg, bgImg, noteImg, ...rest } = LOOK;
   try { localStorage.setItem('bilye:look', JSON.stringify(rest)); } catch (e) { }
-  for (const [k, v] of [['bilye:lookBall', ballImg], ['bilye:lookBg', bgImg]]) {
+  for (const [k, v] of [['bilye:lookBall', ballImg], ['bilye:lookBg', bgImg], ['bilye:lookNote', noteImg]]) {
     try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { toast('Görsel bu cihazın hafızasına sığmadı; sayfa açık kaldıkça kullanılacak.'); }
   }
 }
@@ -1301,6 +1321,12 @@ async function ballFromFile(file) {
   x.fillStyle = g; x.fillRect(0, 0, S2, S2);
   return c.toDataURL('image/png');
 }
+async function noteFromFile(file) {   // saydamlık korunur; en uzun kenar 512 px
+  const i = await fileImg(file), k = Math.min(1, 512 / Math.max(i.naturalWidth, i.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k));
+  c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+  const w = c.toDataURL('image/webp', 0.88); return w.startsWith('data:image/webp') ? w : c.toDataURL('image/png');
+}
 async function bgFromFile(file) {
   const i = await fileImg(file), m = 1440, k = Math.min(1, m / Math.max(i.naturalWidth, i.naturalHeight));
   const c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
@@ -1309,27 +1335,31 @@ async function bgFromFile(file) {
 }
 
 /* panel */
+const IMGK = { ball: 'ballImg', bg: 'bgImg', shape: 'noteImg' };
 function lookUI() {
   for (const [id, key] of [['lkBall', 'ball'], ['lkBg', 'bg'], ['lkShape', 'shape'], ['lkPal', 'pal']])
-    $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === LOOK[key] && (b.dataset.v !== 'img' || !!LOOK[key === 'ball' ? 'ballImg' : 'bgImg'])));
+    $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === LOOK[key] && (b.dataset.v !== 'img' || !!LOOK[IMGK[key]])));
   const bi = $('lkBall').querySelector('[data-v=img] i'), gi = $('lkBg').querySelector('[data-v=img] i');
   bi.style.backgroundImage = LOOK.ballImg ? `url(${LOOK.ballImg})` : ''; bi.classList.toggle('has', !!LOOK.ballImg);
   gi.style.backgroundImage = LOOK.bgImg ? `url(${LOOK.bgImg})` : ''; gi.classList.toggle('has', !!LOOK.bgImg);
+  const ni = $('lkShape').querySelector('[data-v=img] i'); ni.style.backgroundImage = LOOK.noteImg ? `url(${LOOK.noteImg})` : ''; ni.classList.toggle('has', !!LOOK.noteImg);
   $('lkDimBox').hidden = !(LOOK.bg === 'img' && LOOK.bgImg);
+  $('lkNoteTip').hidden = !(LOOK.shape === 'img' && LOOK.noteImg);
   $('lkDim').value = LOOK.dim; $('lkDimV').textContent = LOOK.dim; $('lkGrid').checked = LOOK.grid;
 }
 function lookSet(patch) { Object.assign(LOOK, patch); saveLook(); applyLook(); lookUI(); }
 const lkPick = (id, key, fileId) => $(id).addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.v === 'img') { const img = LOOK[key === 'ball' ? 'ballImg' : 'bgImg']; if (!img || LOOK[key] === 'img') return $(fileId).click(); }
+  if (b.dataset.v === 'img') { const img = LOOK[IMGK[key]]; if (!img || LOOK[key] === 'img') return $(fileId).click(); }
   lookSet({ [key]: b.dataset.v });
 });
-lkPick('lkBall', 'ball', 'lkBallFile'); lkPick('lkBg', 'bg', 'lkBgFile'); lkPick('lkShape', 'shape'); lkPick('lkPal', 'pal');
+lkPick('lkBall', 'ball', 'lkBallFile'); lkPick('lkBg', 'bg', 'lkBgFile'); lkPick('lkShape', 'shape', 'lkNoteFile'); lkPick('lkPal', 'pal');
 $('lkBallFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { lookSet({ ball: 'img', ballImg: await ballFromFile(f) }); toast('Bilyen hazır!'); } catch (er) { toast('Bu görsel açılamadı. JPG ya da PNG dene.'); } };
 $('lkBgFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { lookSet({ bg: 'img', bgImg: await bgFromFile(f) }); toast('Arka planın hazır!'); } catch (er) { toast('Bu görsel açılamadı. JPG ya da PNG dene.'); } };
+$('lkNoteFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { lookSet({ shape: 'img', noteImg: await noteFromFile(f) }); toast('Notaların artık senin görselin! Bilye üst kenarına çarpar.'); } catch (er) { toast('Bu görsel açılamadı. JPG ya da PNG dene.'); } };
 let lkDimT; $('lkDim').oninput = e => { LOOK.dim = +e.target.value; $('lkDimV').textContent = LOOK.dim; clearTimeout(lkDimT); lkDimT = setTimeout(() => { saveLook(); applyBg(); }, 120); };
 $('lkGrid').onchange = e => lookSet({ grid: e.target.checked });
-$('lkReset').onclick = () => { lookSet({ ...LOOK_DEF, ballImg: '', bgImg: '' }); toast('Varsayılan görünüme dönüldü.'); };
+$('lkReset').onclick = () => { lookSet({ ...LOOK_DEF, ballImg: '', bgImg: '', noteImg: '' }); toast('Varsayılan görünüme dönüldü.'); };
 const openLook = () => { lookUI(); openModal('mLook'); };
 $('mLook0').onclick = openLook; $('vLook').onclick = openLook;
 applyLook();

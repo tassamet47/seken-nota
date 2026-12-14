@@ -222,3 +222,6 @@ body.rec .top,body.rec .dock,body.rec .insp,body.rec .hint{display:none!importan
 .g-gunbatimi{background:linear-gradient(#12052a,#4a0f5c 45%,#ff3d7f 58%,#ffe76a 60%,#1a0826 62%,#0a0414)}
 .g-okyanus{background:linear-gradient(#06465a,#032a40 45%,#01070f)}
 .g-sade{background:#050507;border:1px solid var(--line)}
+.lk-imgbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.lk-imgbtn i{width:22px;height:16px;border-radius:4px;border:1.5px dashed var(--line);background-size:cover;background-position:center;flex:none}
+.lk-imgbtn i.has{border:0}

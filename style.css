@@ -188,3 +188,8 @@ body.rec .top,body.rec .dock,body.rec .insp,body.rec .hint{display:none!importan
 .dlbl b{color:var(--ink);font:700 12px var(--fd)}
 .seg.dur{flex:1;gap:4px;flex-wrap:nowrap}
 .seg.dur button{padding:8px 0;min-width:0;flex:1 1 0;font:700 14px var(--fd)}
+
+.rng{display:flex;align-items:center;gap:10px;margin:4px 0 2px;font-size:13px;color:var(--mut);transition:opacity .2s}
+.rng input{flex:1;accent-color:var(--cy);height:28px}
+.rng b{font:700 15px var(--fd);color:var(--ink);min-width:28px;text-align:right}
+.rng small{font-size:11px}

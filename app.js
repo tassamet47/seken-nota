@@ -35,6 +35,35 @@ renderer.setPixelRatio(DPR);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x06050d);
+/* arka plan: uzayda dönen bir anomali, bulutsu ve yıldızlar */
+const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 24), new THREE.ShaderMaterial({
+  uniforms: { uT: { value: 0 }, uDim: { value: 1 } }, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+  vertexShader: `varying vec3 vDir; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = gl_Position.w; }`,
+  fragmentShader: `uniform float uT; uniform float uDim; varying vec3 vDir;
+    float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    float fbm(vec3 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++){ s += a * n3(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= .5; } return s; }
+    vec3 rot(vec3 v, vec3 k, float a){ return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1. - cos(a)); }
+    void main(){
+      vec3 d = normalize(vDir), A = normalize(vec3(-.06, -.1, -1.));
+      float ang = acos(clamp(dot(d, A), -1., 1.));
+      vec3 ds = rot(d, A, 1.6 / (ang * 5. + .25) + uT * .06);
+      float n = fbm(ds * 2.4 + vec3(0., 0., uT * .012)), n2 = fbm(ds * 5.2 - vec3(uT * .018));
+      vec3 neb = mix(vec3(.22, .05, .45), vec3(.02, .32, .52), smoothstep(.35, .75, n2));
+      neb = mix(neb, vec3(.62, .07, .42), smoothstep(.58, .85, n) * .6);
+      vec3 col = vec3(.01, .006, .024) + neb * smoothstep(.4, .92, n) * .34;
+      float ring = exp(-pow((ang - .12) / .012, 2.)) * .42 + exp(-pow((ang - .12) / .05, 2.)) * .14;
+      col += mix(vec3(1., .42, .88), vec3(.35, .9, 1.), n2) * ring * (.55 + .45 * n2);
+      col += vec3(.32, .14, .66) * exp(-ang * 4.5) * .26;
+      col *= smoothstep(.06, .1, ang);
+      vec3 sp = d * 170.; vec3 ci = floor(sp); float rr = h3(ci);
+      if (rr > .984) { float s = smoothstep(.28, 0., length(fract(sp) - .5)); col += vec3(.8, .85, 1.) * s * (.6 + .4 * sin(uT * 2. + rr * 90.)) * (rr - .984) * 40.; }
+      gl_FragColor = vec4(col * uDim, 1.);
+    }`,
+}));
+sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
 scene.fog = new THREE.FogExp2(0x06050d, 0.016);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -47,22 +76,23 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-scene.add(new THREE.AmbientLight(0x6a64a8, 0.7));
+const amb = new THREE.AmbientLight(0x6a64a8, 0.7); scene.add(amb);
 const dir = new THREE.DirectionalLight(0xbfc4ff, 0.6); dir.position.set(3, 6, 9); scene.add(dir);
 const ballLight = new THREE.PointLight(0xffffff, 3, 9, 1.3); ballLight.position.set(0, 0, 1.2); scene.add(ballLight);
 const lightCol = new THREE.Color(0xffffff), WHITE = new THREE.Color(0xffffff);
 
 /* grid alanı */
 const gridVS = `varying vec2 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xy; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const gridFS = `uniform vec3 uC; uniform vec2 uCtr; uniform float uR, uA, uS; varying vec2 vW;
+const gridFS = `uniform vec3 uC; uniform vec2 uCtr, uBall; uniform float uR, uA, uS, uLR, uLOn; varying vec2 vW;
 float ln(vec2 p){ vec2 g = abs(fract(p - .5) - .5) / fwidth(p); return 1. - min(min(g.x, g.y), 1.); }
 void main(){ vec2 p = vW / uS; vec2 fw = fwidth(p); float lod = clamp(1. - (max(fw.x, fw.y) - .05) / .12, 0., 1.);
   float a = ln(p) * .06 * lod + ln(p / 4.) * .1;
   vec2 f = fract(p + .5) - .5; float dt = smoothstep(.05, .0, length(f)) * .32 * lod;
-  float fade = exp(-length(vW - uCtr) / uR); float v = (a + dt) * fade * uA; gl_FragColor = vec4(uC * v, 1.); }`;
+  float fade = exp(-length(vW - uCtr) / uR); float v = (a + dt) * fade * uA;
+  v *= mix(1., mix(.02, 1.3, smoothstep(uLR, uLR * .25, length(vW - uBall))), uLOn); gl_FragColor = vec4(uC * v, 1.); }`;
 function gridPlane(col, z, s, a) {
   const m = new THREE.ShaderMaterial({
-    uniforms: { uC: { value: new THREE.Color(col) }, uCtr: { value: new THREE.Vector2() }, uR: { value: 16 }, uA: { value: a }, uS: { value: s } },
+    uniforms: { uC: { value: new THREE.Color(col) }, uCtr: { value: new THREE.Vector2() }, uBall: { value: new THREE.Vector2() }, uR: { value: 16 }, uA: { value: a }, uS: { value: s }, uLR: { value: 4 }, uLOn: { value: 0 } },
     vertexShader: gridVS, fragmentShader: gridFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), m); g.position.z = z; g.renderOrder = -2; scene.add(g); return g;
@@ -211,7 +241,7 @@ function makeMesh(p) {
     spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: symTex(E.TYPES[p.t].sym, hex), transparent: true, depthWrite: false }));
     spr.scale.set(0.42, 0.42, 1); spr.position.set(0, 0.36, 0); g.add(spr);
   }
-  g.userData = { key: keyOf(p), mat, edges, spr, col, flash: 0, lit: 0, broken: false };
+  g.userData = { key: keyOf(p), mat, edges, spr, col, bodyCol: mat.color.clone(), op: mat.opacity, flash: 0, lit: 0, broken: false };
   scene.add(g); return g;
 }
 function syncMeshes() {
@@ -565,7 +595,7 @@ function play(opts = {}) {
   const spb = 60 / S.bpm, t0 = snd.now + 0.3;
   let prev = 0;
   for (const h of tl.hits) { const p = S.plats[h.i]; if (p) prev = snd.hit(p, t0 + h.t, h.imp, prev, spb); }
-  run = { t0, hi: 0, rec: !!opts.rec, notes: 0, done: false, onEnd: opts.onEnd || null, hold: null };
+  run = { t0, hi: 0, rec: !!opts.rec, notes: 0, done: false, onEnd: opts.onEnd || null, hold: null, light: opts.light || 0 };
   $('hud').hidden = false; trailReset = true;
   const cap = opts.caption;
   if (cap) { $('capT').textContent = cap[0]; $('capS').textContent = cap[1] || ''; $('capS').hidden = !cap[1]; $('caption').hidden = false; } else $('caption').hidden = true;
@@ -604,8 +634,11 @@ function finish() {
 /* ---------- döngü ---------- */
 const clock = new THREE.Clock(); const bp = { x: 0, y: 0 }, bq = { x: 0, y: 0 };
 let trailReset = true, lastBX = 0, lastBY = 0;
+let darkOn = 0;
+const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function loop() {
   const dt = Math.min(0.05, clock.getDelta()), T = clock.elapsedTime;
+  darkOn += ((mode === 'play' && run && run.light ? 1 : 0) - darkOn) * Math.min(1, dt * 4);
   if (dirty && mode === 'edit') recompute();
   let vx = 0, vy = 0;
   if (mode === 'play' && run && tl) {
@@ -661,8 +694,12 @@ function loop() {
     if (editing) base = hitSet.has(S.plats.indexOf(p)) ? 0.75 : 0.2;
     else base = ud.lit ? 0.8 : 0.1;
     if (p.t === 'rampa') base *= 0.5;
-    ud.mat.emissiveIntensity = base + ud.flash * 1.4;
-    ud.edges.material.opacity = editing ? 0.9 : (ud.lit ? 0.95 : 0.35);
+    let lf = 1;
+    if (darkOn > 0.001) { const dd = Math.hypot(p.x - ball.position.x, p.y - ball.position.y) - p.L * 0.3, R = run && run.light || 4; lf = 1 - darkOn * (1 - (0.03 + 0.97 * smoothstep(R, R * 0.3, dd))); }
+    ud.mat.emissiveIntensity = (base + ud.flash * 1.4) * lf;
+    ud.edges.material.opacity = (editing ? 0.9 : (ud.lit ? 0.95 : 0.35)) * lf;
+    if (ud.spr) ud.spr.material.opacity = lf;
+    ud.mat.color.copy(ud.bodyCol).multiplyScalar(lf); ud.mat.envMapIntensity = lf; if (p.t === 'cam') ud.mat.opacity = ud.op * lf;
     if (ud.spr) ud.spr.visible = editing || p.t === 'zaman' || p.t === 'ziplat';
     const sc = 1 + ud.flash * 0.08; m.scale.set(1, sc, sc);
     if (editing && ud.broken) { m.visible = true; ud.broken = false; }
@@ -699,6 +736,12 @@ function loop() {
   grid.material.uniforms.uA.value += ((editing ? 1 : 0.6) - grid.material.uniforms.uA.value) * Math.min(1, dt * 3);
   grid2.material.uniforms.uR.value = editing ? Math.max(20, camE.d * 1.5) : 22;
 
+  // karanlık mod ve gökyüzü
+  sky.position.copy(camera.position); sky.material.uniforms.uT.value = T;
+  sky.material.uniforms.uDim.value = 1 - darkOn * 0.45;
+  amb.intensity = 0.7 - darkOn * 0.6; dir.intensity = 0.6 - darkOn * 0.55;
+  ballLight.distance = 9 + (((run && run.light) || 4) * 1.4 - 9) * darkOn;
+  for (const g of [grid, grid2]) { const u = g.material.uniforms; u.uLOn.value = darkOn; u.uLR.value = (run && run.light) || 4; u.uBall.value.set(ball.position.x, ball.position.y); }
   composer.render();
   if (rec) recFrame();
   requestAnimationFrame(loop);
@@ -741,7 +784,7 @@ async function startRec(capMode) {
   mr.start(250);
   $('recbar').hidden = false;
   rec.tick = setInterval(() => { const s = Math.floor((performance.now() - rec.t0) / 1000); $('recT').textContent = `Kaydediliyor ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500);
-  setTimeout(() => play({ rec: true, caption: null }), 350);
+  setTimeout(() => play({ rec: true, caption: null, light: vid.dark ? vid.r : 0 }), 350);
 }
 function songName() { return S.ans || (E.SONGS.find(s => s.id === S.song) || {}).ad || ''; }
 function recFrame() {
@@ -889,6 +932,13 @@ $('shGo').onclick = async () => {
 $('shCopy').onclick = async () => { const url = await shareLink(); if (url) copy(url); };
 $('shWa').onclick = async e => { e.preventDefault(); const url = await shareLink(); if (!url) return; window.open('https://wa.me/?text=' + encodeURIComponent('Bilye bu şarkıyı çalıyor. Tahmin edebilir misin? 🎵 ' + url), '_blank'); };
 function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Bağlantı kopyalandı'), () => { prompt('Bağlantıyı kopyala:', t); }); }
+const vid = (() => { try { return { dark: true, r: 4.5, ...JSON.parse(localStorage.getItem('bilye:vid') || '{}') }; } catch (e) { return { dark: true, r: 4.5 }; } })();
+const saveVid = () => { try { localStorage.setItem('bilye:vid', JSON.stringify(vid)); } catch (e) { } };
+function vidUI() { $('vDark').checked = vid.dark; $('vRad').value = vid.r; $('vRadV').textContent = vid.r; $('vDarkBox').style.opacity = vid.dark ? 1 : 0.35; $('vRad').disabled = !vid.dark; }
+$('vDark').onchange = e => { vid.dark = e.target.checked; saveVid(); vidUI(); };
+$('vRad').oninput = e => { vid.r = +e.target.value; saveVid(); vidUI(); if (mode === 'play' && run && run.light) run.light = vid.r; };
+$('vPrev').onclick = () => { if (!S.plats.length) return toast('Önce birkaç platform yerleştir'); closeModals(); play({ light: vid.dark ? vid.r : 0 }); };
+vidUI();
 $('vGo').onclick = () => startRec(vCap);
 
 /* ---------- tahmin modu ---------- */

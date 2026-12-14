@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <meta name="description" content="Neon platformları grid'e diz, bilyeyi bırak; her çarpmada bir nota çalsın. Hazır şarkıları kurdur, kendi melodini yap, videosunu indir, arkadaşına 'şarkıyı tahmin et' diye gönder.">
 <meta name="theme-color" content="#06050D">
 <link rel="manifest" href="manifest.webmanifest">
@@ -118,7 +118,9 @@
     <h3>Video olarak indir</h3>
     <p class="muted">Bilye parkuru baştan sona çalarken ekran sesiyle birlikte dikey (9:16) videoya kaydedilir. Kayıt tamamen tarayıcında yapılır, bir yere yüklenmez.</p>
     <div class="seg" id="vCap"><button type="button" data-c="guess" class="on">Şarkıyı tahmin et</button><button type="button" data-c="name">Şarkı adı</button><button type="button" data-c="none">Yazısız</button></div>
-    <button class="btn primary wide" id="vGo" type="button">● Kaydı başlat</button>
+    <label class="tog"><input type="checkbox" id="vDark" checked><span>Etraf karanlık olsun, bilye gittiği yeri aydınlatsın</span></label>
+    <div class="rng" id="vDarkBox"><span>Işık yarıçapı</span><input type="range" id="vRad" min="2" max="12" step="0.5" value="4.5" aria-label="Işık yarıçapı"><b id="vRadV">4.5</b><small>hücre</small></div>
+    <div class="share-row"><button class="btn" id="vPrev" type="button">▶ Önizle</button><button class="btn primary" id="vGo" type="button">● Kaydı başlat</button></div>
   </div>
 </div>
 
@@ -173,7 +175,7 @@
 <noscript><p class="nogl">Bilyenin düşmesi için JavaScript gerekli.</p></noscript>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 </body>

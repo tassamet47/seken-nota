@@ -1,5 +1,5 @@
 /* Seken Nota — ses: WebAudio ile üretilen kristal / marimba / 8-bit sesler, davul, cam, efektler. */
-import { HOLDS } from './engine.js';
+import { HOLDS } from './engine.js?v=4';
 
 export const INSTS = ['Kristal', 'Marimba', '8-bit'];
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);

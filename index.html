@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <meta name="description" content="Neon platformları grid'e diz, bilyeyi bırak; her çarpmada bir nota çalsın. Hazır şarkıları kurdur, kendi melodini yap, videosunu indir, arkadaşına 'şarkıyı tahmin et' diye gönder.">
 <meta name="theme-color" content="#06050D">
 <link rel="manifest" href="manifest.webmanifest">
@@ -45,8 +45,7 @@
 
 <div class="hint" id="hint" hidden>
   <b>Nasıl çalışır?</b>
-  <p>Aşağıdan bir platform seç, grid'e dokunup yerleştir. <em>Başlat</em>'a bas, bilye düşsün. Kesik çizgi bilyenin gideceği yolu, üstündeki noktalar vuruşları gösterir.</p>
-  <p>Hazır bir şarkıyla başlamak istersen <em>Şarkılar</em>'a dokun.</p>
+  <div id="hintBody"></div>
   <button class="btn small" id="bHintX" type="button">Anladım</button>
 </div>
 
@@ -60,15 +59,16 @@
   <div class="types" id="iTypes"></div>
   <div class="piano" id="piano"></div>
   <div class="irow" id="iParamRow"></div>
+  <div class="irow" id="iDurRow"></div>
   <div class="irow">
     <div class="step"><button type="button" data-a="oct-">−</button><span>Oktav <b id="iOct">5</b></span><button type="button" data-a="oct+">+</button></div>
     <div class="step"><button type="button" data-a="len-">−</button><span>Boy <b id="iLen">1.5</b></span><button type="button" data-a="len+">+</button></div>
-    <div class="step"><button type="button" data-a="rot-">⟲</button><span>Açı <b id="iAng">0°</b></span><button type="button" data-a="rot+">⟳</button></div>
+    <div class="step" id="iAngStep"><button type="button" data-a="rot-">⟲</button><span>Açı <b id="iAng">0°</b></span><button type="button" data-a="rot+">⟳</button></div>
   </div>
   <div class="irow acts">
     <button class="btn small" type="button" data-a="hear">🔊 Dinle</button>
-    <button class="btn small" type="button" data-a="beat" title="Bilye bu platforma tam vuruşta çarpsın">🎯 Vuruşa oturt</button>
-    <button class="btn small" type="button" data-a="dup">⧉ Çoğalt</button>
+    <button class="btn small" id="iBeat" type="button" data-a="beat" title="Bilye bu platforma tam vuruşta çarpsın">🎯 Vuruşa oturt</button>
+    <button class="btn small" id="iDup" type="button" data-a="dup">⧉ Çoğalt</button>
     <button class="btn small danger" type="button" data-a="del">🗑 Sil</button>
   </div>
 </section>
@@ -155,7 +155,8 @@
     <div class="sheet-h"><h2>Seken Nota</h2><button class="ib sm" data-close type="button" aria-label="Kapat">✕</button></div>
     <div class="menu">
       <label class="tog"><input type="checkbox" id="mPath" checked><span>Bilyenin yolunu ve vuruşları göster</span></label>
-      <label class="tog"><input type="checkbox" id="mSnap" checked><span>Grid'e yapıştır</span></label>
+      <label class="tog"><input type="checkbox" id="mSnap" checked><span>Grid'e yapıştır (serbest modda)</span></label>
+      <label class="tog"><input type="checkbox" id="mFree"><span>Serbest mod: sıra yok, bilye gerçek fizikle düşer</span></label>
       <button class="btn" id="mFrame" type="button">⌖ Parkuru ortala</button>
       <button class="btn" id="mHelp" type="button">? Nasıl çalışır</button>
       <button class="btn danger" id="mClear" type="button">🗑 Her şeyi temizle</button>
@@ -172,7 +173,7 @@
 <noscript><p class="nogl">Bilyenin düşmesi için JavaScript gerekli.</p></noscript>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 </body>

@@ -6,8 +6,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import * as E from './engine.js';
-import { Sound, INSTS } from './audio.js';
+import * as E from './engine.js?v=4';
+import { Sound, INSTS } from './audio.js?v=4';
 
 const $ = id => document.getElementById(id);
 const body = document.body;
@@ -18,7 +18,7 @@ const DEPTH = 0.7;
 const platHex = p => p.t === 'davul' ? DRUM_HEX[p.p || 0] : p.t === 'rampa' ? '#8C93B8' : NOTE_HEX[((p.m % 12) + 12) % 12];
 
 /* ---------- durum ---------- */
-const S = { plats: [], start: { x: 0, y: 0 }, bpm: 120, inst: 0, song: '', ans: '', zor: 'ORTA' };
+const S = { plats: [], start: { x: 0, y: 0 }, bpm: 120, inst: 0, song: '', ans: '', zor: 'ORTA', seq: true };
 let uid = 1; const tag = p => (p._id = uid++, p);
 let mode = 'edit', tool = null, sel = null, tl = null, dirty = true, camMode = 'follow';
 let showPath = true, snapOn = true, lastNote = 72, lastAngle = -0.2618, pristine = false, guest = false;
@@ -158,6 +158,32 @@ const halfPts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMat
 const barPts = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 0.34, map: DOT, color: 0xff3dcb, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 for (const o of [beatPts, halfPts, barPts]) { o.frustumCulled = false; scene.add(o); }
 
+const badLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xff3355, dashSize: 0.14, gapSize: 0.1, transparent: true, opacity: 0.9, depthWrite: false }));
+badLine.frustumCulled = false; scene.add(badLine);
+function sqTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(255,255,255,.28)'; x.beginPath(); x.roundRect(6, 6, 52, 52, 12); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 3; x.stroke(); return new THREE.CanvasTexture(c);
+}
+const ZMAX = 4000;
+const zone = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.46, 0.46), new THREE.MeshBasicMaterial({ map: sqTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), ZMAX);
+zone.count = 0; zone.frustumCulled = false; zone.renderOrder = -1; scene.add(zone);
+const zoneHover = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: sqTex(), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+zoneHover.visible = false; scene.add(zoneHover);
+const numCache = new Map();
+function numTex(n) {
+  if (numCache.has(n)) return numCache.get(n);
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(6,5,13,.8)'; x.beginPath(); x.arc(32, 32, 26, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 3; x.stroke();
+  x.fillStyle = '#fff'; x.font = `700 ${n > 99 ? 22 : 28}px "Chakra Petch", system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 32, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; numCache.set(n, t); return t;
+}
+const nums = [];
+function numSprite(i) {
+  while (nums.length <= i) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); sp.scale.set(0.34, 0.34, 1); scene.add(sp); nums.push(sp); }
+  return nums[i];
+}
+
 /* seçim tutamakları ve hayalet */
 const selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
 selBox.visible = false; scene.add(selBox);
@@ -203,7 +229,8 @@ function disposeMesh(m) { scene.remove(m); m.traverse(o => { if (o.geometry) o.g
 /* ---------- akış hesabı ---------- */
 let hitSet = new Set();
 function recompute() {
-  tl = E.runTimeline(S.plats, S.start, S.bpm);
+  if (S.seq && S.plats.length) { tl = E.seqTimeline(S.plats, S.bpm); S.start = { x: tl.start.x, y: tl.start.y }; syncMeshes(); }
+  else tl = E.runTimeline(S.plats, S.start, S.bpm);
   hitSet = new Set(tl.hits.map(h => h.i));
   // yol
   const P = tl.pts, n = P.length / 2, step = 2, arr = [];
@@ -217,7 +244,31 @@ function recompute() {
   }
   const set = (pts, a) => { pts.geometry.dispose(); const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); pts.geometry = gg; };
   set(beatPts, b); set(halfPts, h); set(barPts, br);
+  // kurala uymayan yaylar kırmızı
+  const red = [];
+  if (tl.bad && tl.bad.length) for (const i of tl.bad) {
+    const t0 = tl.hits[i].t, t1 = tl.hits[i + 1] ? tl.hits[i + 1].t : t0 + 0.5;
+    for (let t = t0; t <= t1; t += 1 / 60) { sampleAt(t, o); red.push(o.x, o.y, 0.04); }
+    red.push(NaN, NaN, NaN);
+  }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(red.filter((v, j) => !Number.isNaN(red[j - (j % 3)])), 3));
+  badLine.geometry.dispose(); badLine.geometry = rg; badLine.computeLineDistances();
+  computeZone(drag && drag.kind === 'move' && drag.k >= 1 ? drag.k : S.plats.length);
   dirty = false;
+}
+/* görüş alanı: bilyenin bir sonraki notada ulaşabileceği hücreler */
+let zoneSet = new Set(), zoneK = -1;
+function computeZone(k) {
+  zoneK = k; zoneSet = new Set();
+  if (!S.seq || k < 1 || k > S.plats.length) { zone.count = 0; return; }
+  const cells = E.seqZone(S.plats, S.bpm, k, { L: k < S.plats.length ? S.plats[k].L : 1.5 });
+  const m4 = new THREE.Matrix4(), c = new THREE.Color(), P0 = S.plats[k - 1]; let n = 0;
+  for (const z of cells) {
+    if (n >= ZMAX) break; zoneSet.add(z.x + ',' + z.y);
+    const fall = Math.exp(-Math.hypot(z.x - P0.x, z.y - P0.y) / 9), f = (0.35 + 0.65 * z.q) * (0.5 + 0.5 * fall);
+    m4.makeTranslation(z.x, z.y, -0.03); zone.setMatrixAt(n, m4); c.setRGB(0.12 * f, 0.75 * f, 1.0 * f); zone.setColorAt(n, c); n++;
+  }
+  zone.count = n; zone.instanceMatrix.needsUpdate = true; if (zone.instanceColor) zone.instanceColor.needsUpdate = true;
 }
 function sampleAt(t, out) {
   const P = tl.pts, n = P.length / 2; let f = t * tl.hz; if (f < 0) f = 0;
@@ -232,12 +283,12 @@ function changed(keepPristine) {
   clearTimeout(saveT); saveT = setTimeout(save, 300);
   refreshInsp();
 }
-function save() { if (guest) return; try { localStorage.setItem('bilye:cur', JSON.stringify({ ...E.packState(S), pr: pristine ? 1 : 0 })); } catch (e) { } }
+function save() { if (guest) return; try { localStorage.setItem('bilye:cur', JSON.stringify({ ...E.packState(S), pr: pristine ? 1 : 0, md: 2 })); } catch (e) { } }
 function snapshot() { return JSON.stringify(E.packState(S)); }
 function pushHist() { hist.push(snapshot()); if (hist.length > 60) hist.shift(); }
 function restore(json) {
   const st = E.unpackState(JSON.parse(json));
-  S.plats = st.plats.map(tag); S.start = st.start; S.bpm = st.bpm; S.inst = st.inst; S.song = st.song; S.ans = st.ans; S.zor = st.zor || 'ORTA';
+  S.plats = st.plats.map(tag); S.start = st.start; S.bpm = st.bpm; S.inst = st.inst; S.song = st.song; S.ans = st.ans; S.zor = st.zor || 'ORTA'; S.seq = st.seq;
   snd.inst = S.inst; sel = null; changed(); updTransport();
 }
 function undo() { if (mode !== 'edit') return; if (!hist.length) return toast('Geri alınacak bir şey yok'); restore(hist.pop()); toast('Geri alındı'); }
@@ -296,6 +347,7 @@ function select(p) { sel = p; refreshInsp(); }
 function refreshInsp() {
   const box = $('insp');
   if (!sel || mode !== 'edit' || !S.plats.includes(sel)) { box.hidden = true; if (sel && !S.plats.includes(sel)) sel = null; return; }
+  if (box.hidden) inspOpenedAt = performance.now();
   box.hidden = false;
   const p = sel, T = E.TYPES[p.t], hex = platHex(p), pitched = p.t !== 'davul' && p.t !== 'rampa';
   box.style.setProperty('--c', hex);
@@ -308,6 +360,11 @@ function refreshInsp() {
   $('iOct').textContent = Math.floor(p.m / 12) - 1;
   $('iLen').textContent = p.L.toFixed(2).replace(/\.?0+$/, '');
   $('iAng').textContent = Math.round(-p.a * 180 / Math.PI) + '°';
+  const idx = S.plats.indexOf(p);
+  if (S.seq) $('iType').textContent = `${idx + 1}. ${T.ad}`;
+  $('iAngStep').hidden = S.seq; $('iBeat').hidden = S.seq; $('iDup').hidden = S.seq;
+  const fd = d => ({ 0.25: '¼', 0.5: '½', 0.75: '¾', 1.5: '1½' })[d] || String(d);
+  $('iDurRow').innerHTML = S.seq ? `<span class="dlbl">Sonraki notaya<br><b>vuruş</b></span><div class="seg dur">${E.DURS.map(d => `<button type="button" data-dd="${d}" class="${p.d === d ? 'on' : ''}">${fd(d)}</button>`).join('')}</div>` : '';
   const pr = $('iParamRow');
   if (p.t === 'zaman') pr.innerHTML = `<div class="seg" style="flex:1">${E.HOLDS.map((h, i) => `<button type="button" data-pp="${i}" class="${(p.p ?? 1) === i ? 'on' : ''}">${h === 0.5 ? '½' : h} vuruş</button>`).join('')}</div>`;
   else if (p.t === 'davul') pr.innerHTML = `<div class="seg" style="flex:1">${E.DRUMS.map((d, i) => `<button type="button" data-pp="${i}" class="${(p.p || 0) === i ? 'on' : ''}">${d}</button>`).join('')}</div>`;
@@ -315,12 +372,17 @@ function refreshInsp() {
   else pr.innerHTML = '';
 }
 function preview(p) { snd.init(); snd.hit(p, snd.now + 0.02, 6, 0, 60 / S.bpm); }
+/* panel parmağın altında açılınca aynı dokunuş paneldeki bir düğmeye basmasın */
+let inspOpenedAt = 0;
+$('insp').addEventListener('click', e => { if (performance.now() - inspOpenedAt < 450) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 $('insp').addEventListener('click', e => {
   if (!sel) return; const p = sel;
   const tb = e.target.closest('#iTypes button');
   if (tb) { pushHist(); p.t = tb.dataset.t; p.p = p.t === 'zaman' ? 1 : 0; E.qp(p); changed(); preview(p); return; }
   const kb = e.target.closest('#piano button');
   if (kb) { pushHist(); p.m = (Math.floor(p.m / 12)) * 12 + (+kb.dataset.pc); E.qp(p); lastNote = p.m; changed(); preview(p); buildPalette(); return; }
+  const db = e.target.closest('[data-dd]');
+  if (db) { pushHist(); p.d = +db.dataset.dd; E.qp(p); changed(); return; }
   const pb = e.target.closest('[data-pp]');
   if (pb) { pushHist(); p.p = +pb.dataset.pp; changed(); preview(p); return; }
   const ab = e.target.closest('[data-a]'); if (!ab) return;
@@ -344,6 +406,7 @@ $('iClose').onclick = () => select(null);
 
 /* Seçili platformu, bilye tam bir vuruşta (ya da yarım vuruşta) çarpacak yere taşır. */
 function snapToBeat(p) {
+  if (S.seq) return;
   if (dirty) recompute();
   const idx = S.plats.indexOf(p), spb = 60 / S.bpm, others = S.plats.filter(q => q !== p);
   let th = tl.hits.find(h => h.i === idx)?.t;
@@ -374,7 +437,7 @@ function world(cx, cy) {
   ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera); ray.ray.intersectPlane(plane, hitV); return { x: hitV.x, y: hitV.y };
 }
-const snapP = v => snapOn ? Math.round(v * 2) / 2 : Math.round(v * 100) / 100;
+const snapP = v => (snapOn || S.seq) ? Math.round(v * 2) / 2 : Math.round(v * 100) / 100;
 const snapA = a => { const st = snapOn ? Math.PI / 36 : Math.PI / 180; return Math.round(a / st) * st; };
 function platAt(w) {
   let best = null, bd = 0.32;
@@ -399,12 +462,14 @@ canvas.addEventListener('pointerdown', e => {
     const en = E.ends(sel);
     for (let k = 0; k < 2; k++) if (Math.hypot(en[k * 2] - w.x, en[k * 2 + 1] - w.y) < tol) { drag.kind = 'rot'; drag.end = k; return; }
   }
-  if (Math.hypot(S.start.x - w.x, S.start.y - w.y) < Math.max(0.4, tol)) { drag.kind = 'start'; return; }
+  if (!S.seq && Math.hypot(S.start.x - w.x, S.start.y - w.y) < Math.max(0.4, tol)) { drag.kind = 'start'; return; }
   const p = platAt(w);
-  if (p) { select(p); drag.kind = 'move'; drag.off = { x: p.x - w.x, y: p.y - w.y }; return; }
+  if (p) { select(p); drag.kind = 'move'; drag.off = { x: p.x - w.x, y: p.y - w.y }; drag.k = S.plats.indexOf(p); if (S.seq && drag.k >= 1) computeZone(drag.k); return; }
   if (tool) {
+    const cx = snapP(w.x), cy = snapP(w.y), last = S.plats[S.plats.length - 1];
+    if (S.seq && last && !zoneSet.has(cx + ',' + cy)) { drag.blocked = true; toast(zoneSet.size ? 'Bilye oraya ulaşamaz. Parlayan alana koy.' : 'Buradan sonra yer kalmadı. Son platformun "sonraki notaya" süresini değiştir ya da onu taşı.'); return; }
     pushHist(); drag.hist = true;
-    const base = { t: tool, x: snapP(w.x), y: snapP(w.y), a: lastAngle, L: tool === 'davul' || tool === 'zaman' ? 1 : 1.5, m: lastNote, p: tool === 'zaman' ? 1 : 0 };
+    const base = { t: tool, x: cx, y: cy, a: S.seq ? 0 : lastAngle, L: tool === 'davul' || tool === 'zaman' ? 1 : 1.5, m: lastNote, p: tool === 'zaman' ? 1 : 0, d: last ? last.d : 1 };
     const q = tag(E.qp(base)); S.plats.push(q); select(q); changed(); preview(q);
     drag.kind = 'move'; drag.off = { x: q.x - w.x, y: q.y - w.y }; drag.placed = true;
   }
@@ -434,20 +499,25 @@ canvas.addEventListener('pointermove', e => {
   }
   if (!drag.moved && !drag.placed) return;
   if (!drag.hist) { pushHist(); drag.hist = true; }
-  if (drag.kind === 'move' && sel) { sel.x = snapP(w.x + drag.off.x); sel.y = snapP(w.y + drag.off.y); E.qp(sel); changed(); }
+  if (drag.kind === 'move' && sel) {
+    const nx = snapP(w.x + drag.off.x), ny = snapP(w.y + drag.off.y);
+    if (S.seq && drag.k >= 1 && !zoneSet.has(nx + ',' + ny)) return;
+    if (nx === sel.x && ny === sel.y) return;
+    sel.x = nx; sel.y = ny; E.qp(sel); changed();
+  }
   else if (drag.kind === 'rot' && sel) {
     const dx = w.x - sel.x, dy = w.y - sel.y, len = Math.hypot(dx, dy);
     let a = Math.atan2(dy, dx); if (drag.end === 0) a += Math.PI;
-    sel.a = snapA(E.normAngle(a)); sel.L = Math.max(0.5, Math.min(6, Math.round(len * 2 * 4) / 4)); E.qp(sel); lastAngle = sel.a; changed();
+    if (!S.seq) { sel.a = snapA(E.normAngle(a)); lastAngle = sel.a; } sel.L = Math.max(0.5, Math.min(6, Math.round(len * 2 * 4) / 4)); E.qp(sel); changed();
   } else if (drag.kind === 'start') { S.start = { x: snapP(w.x), y: snapP(w.y) }; changed(); }
 });
 function endPtr(e) {
   ptrs.delete(e.pointerId);
   if (ptrs.size < 2) pinch = null;
   if (!drag) return;
-  if (drag.kind === 'pan' && !drag.moved && !drag.alt) select(null);
+  if (drag.kind === 'pan' && !drag.moved && !drag.alt && !drag.blocked) select(null);
   if (drag.alt) canvas.style.cursor = altDown ? 'grab' : '';
-  drag = null;
+  const wasMove = drag.kind === 'move' && S.seq; drag = null; if (wasMove) dirty = true;
 }
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
 canvas.addEventListener('pointerleave', () => { ghost.visible = false; });
@@ -459,8 +529,10 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 function ghostAt(w) {
   ghost.visible = true; const L = tool === 'davul' || tool === 'zaman' ? 1 : 1.5;
-  ghost.scale.set(L, 1, 1); ghost.position.set(snapP(w.x), snapP(w.y), 0); ghost.rotation.z = lastAngle;
-  ghost.material.color.set(tool === 'nota' ? NOTE_HEX[lastNote % 12] : TYPE_HEX[tool]);
+  const gx = snapP(w.x), gy = snapP(w.y), okc = !S.seq || !S.plats.length || zoneSet.has(gx + ',' + gy);
+  ghost.scale.set(L, 1, 1); ghost.position.set(gx, gy, 0); ghost.rotation.z = S.seq ? 0 : lastAngle;
+  ghost.material.color.set(okc ? (tool === 'nota' ? NOTE_HEX[lastNote % 12] : TYPE_HEX[tool]) : 0xff3355); ghost.material.opacity = okc ? 0.4 : 0.22;
+  zoneHover.visible = S.seq && okc && S.plats.length > 0; zoneHover.position.set(gx, gy, -0.02);
 }
 /* Alt basılı tut: elindeki platformu bırakmadan grid'i kaydır */
 let altDown = false;
@@ -602,6 +674,17 @@ function loop() {
     knobs.forEach((k, i) => { k.visible = true; k.position.set(en[i * 2], en[i * 2 + 1], 0.4); k.scale.setScalar(ks); });
   } else { selBox.visible = false; knobs.forEach(k => k.visible = false); }
   if (!tool || !editing) ghost.visible = false;
+  if (!ghost.visible) zoneHover.visible = false;
+  // görüş alanı ve sıra numaraları
+  const showZone = editing && S.seq && (tool || (drag && drag.kind === 'move' && drag.k >= 1)) && !altDown;
+  zone.visible = showZone; zone.material.opacity = 0.7 + 0.3 * Math.sin(T * 3.2);
+  zoneHover.material.opacity = 0.6 + 0.4 * Math.sin(T * 8);
+  let ni = 0;
+  if (editing && S.seq) for (let i = 0; i < S.plats.length; i++) {
+    const p = S.plats[i], sp = numSprite(ni++); sp.visible = true; sp.material.map = numTex(i + 1);
+    sp.position.set(p.x + Math.sin(p.a) * 0.42, p.y - Math.cos(p.a) * 0.42, 0.3);
+  }
+  for (let i = ni; i < nums.length; i++) nums[i].visible = false;
   // yol
   const sp = editing && showPath;
   pathLine.visible = beatPts.visible = halfPts.visible = barPts.visible = sp;
@@ -719,7 +802,14 @@ async function buildSong(song, o = {}) {
   if (!o.silent) { pushHist(); $('busy').hidden = false; $('busyT').textContent = `${song.ad} diziliyor…`; $('busyBar').style.width = '0%'; }
   const notes = E.parseSong(song.n);
   let best = null, bpm = o.bpm || song.bpm; const base = (seeds[song.id] = (seeds[song.id] || 0) + 1);
-  for (let at = 0; at < 6; at++) {
+  if (S.seq) for (let at = 0; at < 8; at++) {
+    const r = E.buildSeq(notes, { bpm, seed: base * 10 + at }), bad = E.seqTimeline(r.plats, bpm).bad.length;
+    $('busyBar').style.width = Math.round((at + 1) / 8 * 100) + '%';
+    if (!best || bad < best.bad) best = { ...r, bpm, bad };
+    if (!bad) break;
+    await new Promise(res => setTimeout(res, 0));
+  }
+  else for (let at = 0; at < 6; at++) {
     const r = await E.buildSong(notes, { bpm, seed: base * 10 + at, start: S.start, onProgress: (a, n) => { $('busyBar').style.width = Math.round(a / n * 100) + '%'; } });
     if (!best || r.placed > best.placed) best = { ...r, bpm };
     if (r.placed === r.total) break;
@@ -749,13 +839,23 @@ $('bInst').onclick = () => { S.inst = (S.inst + 1) % INSTS.length; updTransport(
 $('bCam').onclick = () => { camMode = camMode === 'follow' ? 'wide' : 'follow'; updTransport(); };
 $('bUndo').onclick = undo;
 $('bSongs').onclick = () => openModal('mSongs');
-$('bMenu').onclick = () => openModal('mMenu');
+$('bMenu').onclick = () => { $('mFree').checked = !S.seq; openModal('mMenu'); };
+$('mFree').onchange = e => {
+  if (mode !== 'edit') return;
+  pushHist(); S.seq = !e.target.checked; pristine = false; sel = null; changed(); setHintText();
+  toast(S.seq ? 'Sıralı mod: bilye platformlara koyduğun sırayla seker' : 'Serbest mod: bilye gerçek fizikle düşer, çarptığı her platform çalar');
+};
+function setHintText() {
+  $('hintBody').innerHTML = S.seq
+    ? '<p>Aşağıdan bir platform seç ve grid\'e koy. Bilye platformlara <em>koyduğun sırayla</em> seker.</p><p>Sonrakini koyarken <em>parlayan alan</em> bilyenin oraya ulaşabileceği yerleri gösterir. Bir platforma dokunup <em>sonraki notaya</em> süresini seçerek ritmi belirlersin.</p><p>Hazır bir şarkıyla başlamak istersen <em>Şarkılar</em>\'a dokun.</p>'
+    : '<p>Serbest modda bilye gerçek fizikle düşer. Platformu nereye koyarsan oraya çarpar. Kesik çizgi bilyenin yolunu, üstündeki noktalar vuruşları gösterir.</p><p>Sıralı moda dönmek için menüden <em>Serbest mod</em>\'u kapat.</p>';
+}
 $('bVideo').onclick = () => { openShare(); setTimeout(() => $('vGo').scrollIntoView({ behavior: 'smooth', block: 'center' }), 200); };
 $('bShare').onclick = () => openShare();
 $('mPath').onchange = e => { showPath = e.target.checked; };
 $('mSnap').onchange = e => { snapOn = e.target.checked; };
 $('mFrame').onclick = () => { closeModals(); frameAll(); };
-$('mHelp').onclick = () => { closeModals(); $('hint').hidden = false; };
+$('mHelp').onclick = () => { closeModals(); setHintText(); $('hint').hidden = false; };
 $('bHintX').onclick = () => { $('hint').hidden = true; try { localStorage.setItem('bilye:hint', '1'); } catch (e) { } };
 $('mClear').onclick = () => { closeModals(); if (!S.plats.length) return; pushHist(); S.plats = []; S.song = ''; S.ans = ''; sel = null; changed(); toast('Temizlendi. Geri al ile dönebilirsin.'); };
 
@@ -844,24 +944,28 @@ async function boot() {
   if (h.startsWith('#p=')) {
     try {
       const st = await E.decode(h.slice(3)); guest = true;
-      S.plats = st.plats.map(tag); S.start = st.start; S.bpm = st.bpm; S.inst = st.inst; S.ans = st.ans; S.zor = st.zor || 'ORTA'; S.song = st.song;
+      S.plats = st.plats.map(tag); S.start = st.start; S.bpm = st.bpm; S.inst = st.inst; S.ans = st.ans; S.zor = st.zor || 'ORTA'; S.song = st.song; S.seq = st.seq;
       changed(true); recompute(); updTransport(); frameStart(); look.set(camE.x, camE.y, 0); camP.set(camE.x, camE.y, camE.d); camTrans = 0;
       setTimeout(guessFlow, document.getElementById('hgi') ? 2600 : 200);
       return;
     } catch (e) { toast('Bağlantı açılamadı, kendi parkurun yüklendi'); }
   }
+  setHintText();
   const saved = localStorage.getItem('bilye:cur');
-  if (saved) {
-    try { restore(saved); pristine = !!JSON.parse(saved).pr; recompute(); frameStart(); look.set(camE.x, camE.y, 0); camP.set(camE.x, camE.y, camE.d); camTrans = 0; }
-    catch (e) { await buildSong(E.DEMO, { silent: true }); }
+  let old = null; try { old = saved && JSON.parse(saved); } catch (e) { }
+  if (old && !old.md && old.pr && old.g && E.SONGS.find(s => s.id === old.g)) { S.seq = true; await buildSong(E.SONGS.find(s => s.id === old.g), { silent: true }); hist.length = 0; }
+  else if (old && !old.md && old.pr) { S.seq = true; await buildSong(E.DEMO, { silent: true }); hist.length = 0; }
+  else if (saved) {
+    try { restore(saved); if (old && !old.md && !S.seq) setTimeout(() => toast('Yeni: Sıralı mod! Menüden Serbest mod\'u kapatınca bilye platformlara sırayla seker.'), 3200); pristine = !!JSON.parse(saved).pr; recompute(); frameStart(); look.set(camE.x, camE.y, 0); camP.set(camE.x, camE.y, camE.d); camTrans = 0; }
+    catch (e) { S.seq = true; await buildSong(E.DEMO, { silent: true }); }
   } else {
     await buildSong(E.DEMO, { silent: true }); hist.length = 0;
   }
-  if (!localStorage.getItem('bilye:hint')) setTimeout(() => { $('hint').hidden = false; }, document.getElementById('hgi') ? 2900 : 300);
+  if (!localStorage.getItem('bilye:hint')) setTimeout(() => { setHintText(); $('hint').hidden = false; }, document.getElementById('hgi') ? 2900 : 300);
 }
 setEditCam(true);
 requestAnimationFrame(loop);
 boot();
 
 /* test kancaları */
-window.__bm = { S, E, play, stop, buildSong, get tl() { return tl; }, get mode() { return mode; }, recompute, frameAll, select: i => select(S.plats[i]), snapToBeat: i => snapToBeat(S.plats[i]), setCam: m => { camMode = m; updTransport(); } };
+window.__bm = { S, E, get zone() { return zoneSet; }, computeZone, screen: (x, y) => { const v = new THREE.Vector3(x, y, 0).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, play, stop, buildSong, get tl() { return tl; }, get mode() { return mode; }, recompute, frameAll, select: i => select(S.plats[i]), snapToBeat: i => snapToBeat(S.plats[i]), setCam: m => { camMode = m; updTransport(); } };

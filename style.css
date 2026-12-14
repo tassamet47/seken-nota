@@ -183,3 +183,8 @@ body.rec .top,body.rec .dock,body.rec .insp,body.rec .hint{display:none!importan
 
 .tile .kb{display:none;font:600 9px/1.15 var(--fu);color:var(--mut);text-align:center;margin-top:-2px}
 @media (hover:hover) and (pointer:fine){.tile.hand{width:92px}.tile .kb{display:block}}
+
+.dlbl{font-size:11px;color:var(--mut);line-height:1.2;white-space:nowrap}
+.dlbl b{color:var(--ink);font:700 12px var(--fd)}
+.seg.dur{flex:1;gap:4px;flex-wrap:nowrap}
+.seg.dur button{padding:8px 0;min-width:0;flex:1 1 0;font:700 14px var(--fd)}

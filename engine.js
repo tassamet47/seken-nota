@@ -35,7 +35,8 @@ export function normAngle(a) { while (a > Math.PI / 2) a -= Math.PI; while (a <=
 /* Her platform bu fonksiyondan geçer: paylaşılan bağlantıda birebir aynı sayılar çıksın diye. */
 export function qp(p) {
   p.x = q4(p.x); p.y = q4(p.y); p.a = q4(normAngle(p.a)); p.L = q2(Math.min(6, Math.max(0.5, p.L)));
-  p.m = Math.max(24, Math.min(108, Math.round(p.m ?? 72))); p.p = p.p ?? 0; return p;
+  p.m = Math.max(24, Math.min(108, Math.round(p.m ?? 72))); p.p = p.p ?? 0;
+  p.d = Math.max(0.25, Math.min(8, Math.round((p.d ?? 1) * 4) / 4)); return p;
 }
 
 function prep(p) {
@@ -280,14 +281,15 @@ async function pipe(u8, stream) { return new Uint8Array(await new Response(new B
 export function packState(st) {
   return {
     v: 1, s: [Math.round(st.start.x * 1e4), Math.round(st.start.y * 1e4)], b: st.bpm, i: st.inst || 0,
-    p: st.plats.map(p => [TYPE_LIST.indexOf(p.t), Math.round(p.x * 1e4), Math.round(p.y * 1e4), Math.round(p.a * 1e4), Math.round(p.L * 100), p.m, p.p || 0]),
+    p: st.plats.map(p => [TYPE_LIST.indexOf(p.t), Math.round(p.x * 1e4), Math.round(p.y * 1e4), Math.round(p.a * 1e4), Math.round(p.L * 100), p.m, p.p || 0, Math.round((p.d || 1) * 4)]),
+    ...(st.seq ? { q: 1 } : {}),
     ...(st.ans ? { a: st.ans } : {}), ...(st.zor ? { z: st.zor } : {}), ...(st.song ? { g: st.song } : {}),
   };
 }
 export function unpackState(o) {
   return {
-    start: { x: o.s[0] / 1e4, y: o.s[1] / 1e4 }, bpm: o.b || 120, inst: o.i || 0, ans: o.a || '', zor: o.z || '', song: o.g || '',
-    plats: (o.p || []).map(r => qp({ t: TYPE_LIST[r[0]] || 'nota', x: r[1] / 1e4, y: r[2] / 1e4, a: r[3] / 1e4, L: r[4] / 100, m: r[5], p: r[6] || 0 })),
+    start: { x: o.s[0] / 1e4, y: o.s[1] / 1e4 }, bpm: o.b || 120, seq: !!o.q, inst: o.i || 0, ans: o.a || '', zor: o.z || '', song: o.g || '',
+    plats: (o.p || []).map(r => qp({ t: TYPE_LIST[r[0]] || 'nota', x: r[1] / 1e4, y: r[2] / 1e4, a: r[3] / 1e4, L: r[4] / 100, m: r[5], p: r[6] || 0, d: r[7] ? r[7] / 4 : 1 })),
   };
 }
 export async function encode(st) {
@@ -299,4 +301,143 @@ export async function decode(str) {
   const kind = str[0], u = ub64(str.slice(1));
   const raw = kind === 'z' ? await pipe(u, new DecompressionStream('deflate-raw')) : u;
   return unpackState(JSON.parse(new TextDecoder().decode(raw)));
+}
+
+/* ---------- Sıralı mod: bilye platformlara koyulma sırasıyla seker ----------
+   Her platformun d değeri "sonraki notaya kaç vuruş" demek. Zamanlar kesin, yaylar
+   yerçekimiyle hesaplanır, platform açısı sekme gerçekçi görünsün diye otomatik. */
+export const DURS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+export const VMAX = 13;
+const holdSec = (p, spb) => p.t === 'zaman' ? (HOLDS[p.p] ?? 1) * spb : 0;
+
+export function seqSolve(plats, bpm) {
+  const N = plats.length, spb = 60 / bpm, F = () => new Float64Array(N);
+  const nx = F(), ny = F().fill(1), Hx = F(), Hy = F(), vix = F(), viy = F(), vox = F(), voy = F(), t = F();
+  if (!N) return null;
+  t[0] = LEAD;
+  for (let i = 1; i < N; i++) t[i] = t[i - 1] + holdSec(plats[i - 1], spb) + (plats[i - 1].d || 1) * spb;
+  for (let it = 0; it < 5; it++) {
+    for (let i = 0; i < N; i++) { Hx[i] = plats[i].x + nx[i] * RC; Hy[i] = plats[i].y + ny[i] * RC; }
+    vix[0] = 0; viy[0] = -G * LEAD;
+    for (let i = 0; i < N; i++) {
+      if (i < N - 1) {
+        const T = (plats[i].d || 1) * spb;
+        vox[i] = (Hx[i + 1] - Hx[i]) / T; voy[i] = (Hy[i + 1] - Hy[i] + 0.5 * G * T * T) / T;
+        vix[i + 1] = vox[i]; viy[i + 1] = voy[i] - G * T;
+      } else { vox[i] = vix[i] * 0.5; voy[i] = Math.max(2.5, -viy[i] * 0.45); }
+      const dx = vox[i] - vix[i], dy = voy[i] - viy[i], l = Math.hypot(dx, dy);
+      if (l > 1e-6) { nx[i] = dx / l; ny[i] = dy / l; } else { nx[i] = 0; ny[i] = 1; }
+    }
+  }
+  return { N, spb, Hx, Hy, vix, viy, vox, voy, nx, ny, t, start: { x: Hx[0], y: Hy[0] + 0.5 * G * LEAD * LEAD } };
+}
+
+export function seqTimeline(plats, bpm) {
+  const s = seqSolve(plats, bpm);
+  if (!s) return runTimeline([], { x: 0, y: 0 }, bpm);
+  const { N, spb, Hx, Hy, vox, voy, vix, viy, nx, ny, t, start } = s;
+  for (let i = 0; i < N; i++) plats[i].a = q4(normAngle(Math.atan2(nx[i], -ny[i])));
+  const hold = plats.map(p => holdSec(p, spb));
+  const end = t[N - 1] + hold[N - 1] + 2.2, n = Math.ceil(end * 120) + 1, pts = new Float32Array(n * 2);
+  let seg = 0;
+  for (let j = 0; j < n; j++) {
+    const tt = j / 120; let x, y;
+    if (tt < t[0]) { x = start.x; y = start.y - 0.5 * G * tt * tt; }
+    else {
+      while (seg < N - 1 && tt >= t[seg + 1]) seg++;
+      const loc = tt - t[seg];
+      if (loc < hold[seg]) { x = Hx[seg]; y = Hy[seg]; }
+      else { const u = loc - hold[seg]; x = Hx[seg] + vox[seg] * u; y = Hy[seg] + voy[seg] * u - 0.5 * G * u * u; }
+    }
+    pts[j * 2] = x; pts[j * 2 + 1] = y;
+  }
+  const hits = [], bad = [];
+  for (let i = 0; i < N; i++) hits.push({ k: Math.round(t[i] / DT), t: t[i], i, imp: Math.max(1, -(vix[i] * nx[i] + viy[i] * ny[i])) });
+  const E = plats.map(ends);
+  for (let i = 0; i < N - 1; i++) {
+    const T = (plats[i].d || 1) * spb; let b = ny[i] < 0.1 || Math.hypot(vox[i], voy[i]) > VMAX * 1.25 || (vix[i + 1] * nx[i + 1] + viy[i + 1] * ny[i + 1]) > -0.3;
+    for (let m = 1; m < 16 && !b; m++) {
+      const u = T * m / 16, px = Hx[i] + vox[i] * u, py = Hy[i] + voy[i] * u - 0.5 * G * u * u;
+      for (let j = 0; j < N; j++) {
+        if (j === i + 1 && m > 13) continue; if (j === i && m < 6) continue;
+        if (Math.abs(plats[j].x - px) > plats[j].L / 2 + 1 || Math.abs(plats[j].y - py) > plats[j].L / 2 + 1) continue;
+        if (segPt(px, py, E[j][0], E[j][1], E[j][2], E[j][3]) < RC - 0.02) { b = true; break; }
+      }
+    }
+    if (b) bad.push(i);
+  }
+  return { pts, hz: 120, hits, dur: end, bad, start, seq: s };
+}
+
+/* k. platformun konabileceği hücreler (görüş alanı). k = plats.length → yeni platform. */
+export function seqZone(plats, bpm, k, o = {}) {
+  if (k < 1) return [];
+  const pre = plats.slice(0, k).map(p => ({ ...p })), s = seqSolve(pre, bpm), i = k - 1, spb = 60 / bpm;
+  const hx = s.Hx[i], hy = s.Hy[i], vx = s.vix[i], vy = s.viy[i], T = (pre[i].d || 1) * spb, P0 = plats[i];
+  for (let j = 0; j < i; j++) pre[j].a = normAngle(Math.atan2(s.nx[j], -s.ny[j]));   // gerçek (otomatik) açılar
+  const obs = []; plats.forEach((p, j) => { if (j !== k && j !== i) { const q = j < i ? pre[j] : p; obs.push({ e: ends(q), x: q.x, y: q.y, r: q.L / 2 + 1.2 }); } });
+  const self = { e: null, x: P0.x, y: P0.y, r: P0.L / 2 + 1.2, self: true }; obs.push(self);
+  // önceki yaylar: yeni platform bunların üstüne gelmesin
+  const tl = k > 1 ? seqTimeline(pre, bpm) : null, arc = [];
+  if (tl) { const lim = Math.floor(s.t[i] * 120) - 6; for (let j = Math.floor(s.t[0] * 120); j < lim; j += 2) arc.push(tl.pts[j * 2], tl.pts[j * 2 + 1]); }
+  const short = T < 0.25, vmax = short ? 15 : VMAX, ar = Math.max(0.85, (o.L || 1.5) / 2 + 0.2);
+  const out = [], R = o.range || Math.min(10, VMAX * T + 0.5 * G * T * T + 1.5);
+  const x0 = Math.round((P0.x - R) * 2) / 2, y0 = Math.round((P0.y - R * 1.4) * 2) / 2;
+  for (let x = x0; x <= P0.x + R; x += 0.5) for (let y = y0; y <= P0.y + R * 0.5; y += 0.5) {
+    if (Math.hypot(x - P0.x, y - P0.y) < (short ? 0.9 : 1.2)) continue;
+    const ex = x, ey = y + RC, ox = (ex - hx) / T, oy = (ey - hy + 0.5 * G * T * T) / T, sp = Math.hypot(ox, oy);
+    if (sp > vmax || sp < 1.2) continue;
+    const dx = ox - vx, dy = oy - vy, l = Math.hypot(dx, dy); if (l < 1e-6) continue;
+    const nx = dx / l, ny = dy / l;
+    if (ny < 0.2 || vx * nx + vy * ny > -0.6 - 0.25 * Math.hypot(vx, vy) || ox * nx + oy * ny < 0.6 + 0.25 * sp) continue;
+    { const h = P0.L / 2, ux = ny * h, uy = -nx * h; self.e = [P0.x - ux, P0.y - uy, P0.x + ux, P0.y + uy]; }
+    if (oy - G * T > -1) continue;                       // bir sonrakine yukarıdan inmeli
+    let ok = true;
+    for (const b of obs) {                               // üst üste binme
+      if (Math.abs(b.x - x) > b.r + 0.8 || Math.abs(b.y - y) > b.r + 0.8) continue;
+      if (segPt(x, y, b.e[0], b.e[1], b.e[2], b.e[3]) < (b.self ? 0.55 : 0.8)) { ok = false; break; }
+    }
+    if (!ok) continue;
+    for (let j = 0; j < arc.length && ok; j += 2) if (Math.abs(arc[j] - x) < ar && Math.abs(arc[j + 1] - y) < ar && Math.hypot(arc[j] - x, arc[j + 1] - y) < ar) ok = false;
+    for (let m = 1; m < 16 && ok; m++) {               // yol başka platformun içinden geçmesin
+      const u = T * m / 16, px = hx + ox * u, py = hy + oy * u - 0.5 * G * u * u;
+      for (const b of obs) {
+        if (b.self && m < 5) continue;
+        if (Math.abs(b.x - px) > b.r || Math.abs(b.y - py) > b.r) continue;
+        if (segPt(px, py, b.e[0], b.e[1], b.e[2], b.e[3]) < RC + 0.12) { ok = false; break; }
+      }
+    }
+    if (!ok) continue;
+    out.push({ x, y, q: Math.max(0.25, Math.min(1, 1 - Math.abs(sp - 6.5) / 8)) });
+  }
+  return out;
+}
+
+export function buildSeq(notes, o = {}) {
+  const bpm = o.bpm || 120, spb = 60 / bpm, rng = mulberry((o.seed || 1) * 7919 + 5), N = notes.length, plats = [];
+  let dir = rng() < 0.5 ? -1 : 1;
+  for (let i = 0; i < N; i++) {
+    const d = i < N - 1 ? Math.max(0.25, notes[i + 1].b - notes[i].b) : 1;
+    const L = Math.min(2.2, Math.max(0.75, 0.7 + 0.35 * notes[i].d));
+    let x = 0, y = -3.5;
+    if (i > 0) {
+      const prev = plats[i - 1], T = (prev.d || 1) * spb;
+      if (prev.x > 3) dir = -1; else if (prev.x < -3) dir = 1; else if (rng() < 0.3) dir = -dir;
+      const tdx = dir * (1.1 + 1.6 * Math.min(T, 1.1)), tdy = -(0.4 + 1.2 * Math.min(T, 1.5));
+      const cands = seqZone(plats, bpm, i, { L }).map(c => ({ ...c, sc: Math.abs(c.x - prev.x - tdx) + Math.abs(c.y - prev.y - tdy) * 1.2 + (1 - c.q) * 1.5 + rng() * 0.8 }))
+        .sort((a, b) => a.sc - b.sc);
+      let best = null;
+      for (const c of cands.slice(0, 12)) {       // bir adım ileri bak: sonraki notaya yer kalıyor mu?
+        if (i === N - 1) { best = c; break; }
+        plats.push(qp({ t: 'nota', x: c.x, y: c.y, a: 0, L, m: notes[i].m, p: 0, d }));
+        const z = seqZone(plats, bpm, i + 1, { L: 1.2 }); plats.pop();
+        if (z.length >= 4) { best = c; break; }
+      }
+      if (!best) best = cands[0];
+      if (best) { x = best.x; y = best.y; } else { x = prev.x + dir * 1.5; y = prev.y - 2; }
+    }
+    plats.push(qp({ t: 'nota', x, y, a: 0, L, m: notes[i].m, p: 0, d }));
+  }
+  seqTimeline(plats, bpm);
+  return { plats, placed: N, total: N };
 }

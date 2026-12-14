@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import * as E from './engine.js?v=6';
+import * as E from './engine.js?v=7';
 import { Sound, INSTS } from './audio.js?v=4';
 
 const $ = id => document.getElementById(id);
@@ -1059,6 +1059,7 @@ function aiText(song) {
     `- Diyez için s yaz (Fs4 = Fa diyez 4), bemol için b (Bb4). # kullanma.\n` +
     `- Süre vuruş cinsinden, iki noktadan sonra: G4:2 = 2 vuruş, E4:0.5 = yarım vuruş. Yazılmazsa 1 vuruş.\n` +
     `- Es (sessizlik) için R yaz: R:1, R:0.5.\n` +
+    `- Platform türleri (notanın önüne nokta ile): akor.C4 (majör akor), akor.Am3 (minör akor), oktav.E5 (parlak), yanki.G4 (yankı), kayma.C5 (kayarak geçiş), ziplat.D5 (boing), zaman.C5:3 (uzun notada bilye bekler), cam.E6 (cam sesi), davul.bas / davul.trampet / davul.zil / davul.alkis (davul, kendi vuruşunu alır), rampa (sessiz sekme). Çoğunlukla düz nota kullan, türleri süs gibi kullan: nakarat başına akor, uzun notaya zaman, en yüksek notaya oktav, sona yankı ya da akor, aralara davul.\n` +
     `- Tek ses (piyanonun sağ eli), 8-16 ölçü, en fazla 150 nota. Ritmi doğru yaz, tanınabilirlik süreden gelir.\n` +
     `- ad içindeki boşlukları %20 yap. bpm 40-240 arası.\n` +
     `Örnek: ${SITE}?n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2&bpm=120&ad=Ne%C5%9Feye%20%C3%96vg%C3%BC\n\n` +

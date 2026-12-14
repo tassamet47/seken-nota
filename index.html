@@ -205,6 +205,7 @@
     <li>n: comma-separated notes, no spaces. Note = letter + octave: C4, A4, E5. Sharp: s (Fs4 = F#4). Flat: b (Bb4). Do not use the # character.</li>
     <li>Duration in beats after a colon: G4:2 = two beats, E4:0.5 = half a beat. Default is 1 beat. Rest: R, R:0.5.</li>
     <li>ad: song name (URL-encode spaces as %20). bpm: 40–240, default 120. Optional ses: kristal, marimba or 8bit.</li>
+    <li>Platform types (put the type before the note with a dot): akor.C4 (major chord), akor.Am3 (minor chord), oktav.E5, yanki.G4 (echo), kayma.C5 (glide), ziplat.D5 (boing), zaman.C5:3 (timer for long notes), cam.E6 (glass), davul.bas / davul.trampet / davul.zil / davul.alkis (drums, their own beat), rampa (silent bounce). Mostly plain notes; use types for about 1 in 6 tokens.</li>
     <li>Single melody line only, the recognizable part (chorus or intro), at most 150 notes. Get the rhythm right.</li>
   </ul>
   <p>Example (Ode to Joy): <a href="https://tassamet47.github.io/seken-nota/?n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2&amp;bpm=120&amp;ad=Ne%C5%9Feye%20%C3%96vg%C3%BC">https://tassamet47.github.io/seken-nota/?n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2&amp;bpm=120&amp;ad=Ne%C5%9Feye%20%C3%96vg%C3%BC</a></p>
@@ -212,7 +213,7 @@
 </section>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 </body>

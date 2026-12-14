@@ -157,8 +157,16 @@ export function parseSong(str, transpose = 12) {
 /* ---------- Yapay zeka / bağlantı notaları: hoşgörülü okuyucu ----------
    "E4,E4,F4,G4:2,R,C4" · diyez # s ♯ · bemol b ♭ · süre :2 :0.5 :1/2 · es R - P X
    Do Re Mi Fa Sol La Si de olur. Oktav yazılmazsa bir öncekini kullanır.
-   Melodi, ortası Mi5-Fa5 civarına (hazır şarkılarla aynı bölge) gelecek şekilde oktav oktav kaydırılır. */
+   Melodi, ortası Mi5-Fa5 civarına (hazır şarkılarla aynı bölge) gelecek şekilde oktav oktav kaydırılır.
+   Platform türü nokta ile önek olur: akor.C4:2 (majör) · akor.A3m / minor.A3 (minör) · oktav.E5 · yanki.G4
+   kayma.C5 · ziplat.D5 · zaman.C5:3 (uzun nota, bilye bekler) · cam.E6 · davul.bas|trampet|zil|alkis · rampa (sessiz) */
 const SOLF = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
+const TALIAS = { nota: 'nota', note: 'nota', akor: 'akor', chord: 'akor', major: 'akor', majör: 'akor', minor: 'akorm', minör: 'akorm', akorm: 'akorm',
+  oktav: 'oktav', octave: 'oktav', yanki: 'yanki', yankı: 'yanki', echo: 'yanki', kayma: 'kayma', glide: 'kayma', slide: 'kayma',
+  ziplat: 'ziplat', zıplat: 'ziplat', zıplatıcı: 'ziplat', ziplatici: 'ziplat', bounce: 'ziplat', spring: 'ziplat',
+  zaman: 'zaman', zamanlayici: 'zaman', zamanlayıcı: 'zaman', hold: 'zaman', timer: 'zaman', cam: 'cam', glass: 'cam',
+  davul: 'davul', drum: 'davul', rampa: 'rampa', ramp: 'rampa' };
+const DRUM_ALIAS = [/^(bas|kick|bd|0)/i, /^(trampet|snare|sd|1)/i, /^(zil|hihat|hat|hh|cymbal|2)/i, /^(alk|clap|3)/i];
 export function parseLoose(str, maxN = 400) {
   const out = []; let b = 0, oct = 4;
   // E4-E4 gibi tireli yazım ve tırnak/parantez de tolere edilir; tek başına "-" es demektir
@@ -169,19 +177,30 @@ export function parseLoose(str, maxN = 400) {
     if (ds) { const f = ds.split('/'); d = f.length === 2 ? parseFloat(f[0]) / parseFloat(f[1]) : parseFloat(ds); }
     if (!(d > 0)) d = 1; d = Math.min(16, Math.max(0.125, d));
     if (/^(r|-|p|x|_|rest)$/i.test(nm)) { b += d; continue; }
-    let mm = /^(do|re|mi|fa|sol|la|si)(#|s|♯|b|♭)?(-?\d)?$/i.exec(nm), idx;
+    // tür öneki: "akor.C4", "davul.trampet", tek başına "rampa" / "davul"
+    let t = 'nota', p = 0, body = nm;
+    const tm = /^([a-zçğıöşü]+)(?:[._](.*))?$/i.exec(nm), ta = tm && TALIAS[tm[1].toLocaleLowerCase('tr')];
+    if (ta) {
+      t = ta === 'akorm' ? 'akor' : ta; p = ta === 'akorm' ? 1 : 0; body = tm[2] || '';
+      if (t === 'davul') { const di = DRUM_ALIAS.findIndex(r => r.test(body)); out.push({ m: 0, b, d, t, p: di < 0 ? 0 : di }); b += d; continue; }
+      if (t === 'rampa') { out.push({ m: 0, b, d, t, p: 0 }); b += d; continue; }
+      if (t === 'akor') {             // minör: Am3, A3m, Csm4
+        const r = /^([A-Ga-g](?:#|s|♯|b|♭)?)m(-?\d)?$/.exec(body) || /^([A-Ga-g](?:#|s|♯|b|♭)?-?\d)m()$/.exec(body);
+        if (r) { body = r[1] + (r[2] || ''); p = 1; }
+      }
+    }
+    let mm = /^(do|re|mi|fa|sol|la|si)(#|s|♯|b|♭)?(-?\d)?$/i.exec(body), idx;
     if (mm) idx = SOLF[mm[1].toLocaleLowerCase('tr').replace('ı', 'i')];
-    else { mm = /^([A-Ga-g])(#|s|♯|b|♭)?(-?\d)?$/.exec(nm); if (!mm) continue; idx = NOTE_IDX[mm[1].toUpperCase()]; }
+    else { mm = /^([A-Ga-g])(#|s|♯|b|♭)?(-?\d)?$/.exec(body); if (!mm) continue; idx = NOTE_IDX[mm[1].toUpperCase()]; }
     if (mm[3] !== undefined) oct = Math.max(0, Math.min(8, parseInt(mm[3])));
     const acc = mm[2] ? (/[#s♯]/.test(mm[2]) ? 1 : -1) : 0;
-    out.push({ m: 12 * (oct + 1) + idx + acc, b, d });
+    out.push({ m: 12 * (oct + 1) + idx + acc, b, d, t, p });
     b += d;
   }
-  if (out.length) {
-    const ms = out.map(n => n.m).sort((a, c) => a - c), med = ms[ms.length >> 1];
-    const k = Math.round((77 - med) / 12);
-    for (const n of out) n.m = Math.max(36, Math.min(96, n.m + 12 * k));
-  }
+  const pit = out.filter(n => n.t !== 'davul' && n.t !== 'rampa');
+  const ms = pit.map(n => n.m).sort((a, c) => a - c), med = ms.length ? ms[ms.length >> 1] : 77;
+  const k = Math.round((77 - med) / 12);
+  for (const n of out) n.m = n.m ? Math.max(36, Math.min(96, n.m + 12 * k)) : 72;
   return out;
 }
 
@@ -448,8 +467,12 @@ export function buildSeq(notes, o = {}) {
   const bpm = o.bpm || 120, spb = 60 / bpm, rng = mulberry((o.seed || 1) * 7919 + 5), N = notes.length, plats = [];
   let dir = rng() < 0.5 ? -1 : 1;
   for (let i = 0; i < N; i++) {
-    const d = i < N - 1 ? Math.max(0.25, notes[i + 1].b - notes[i].b) : 1;
-    const L = Math.min(2.2, Math.max(0.75, 0.7 + 0.35 * notes[i].d));
+    let d = i < N - 1 ? Math.max(0.25, notes[i + 1].b - notes[i].b) : 1, t = notes[i].t || 'nota', pp = notes[i].p || 0;
+    if (t === 'zaman') {           // bilye bekler, sonra uçar: toplam süre = bekleme + uçuş
+      pp = -1; for (let j = HOLDS.length - 1; j >= 0; j--) if (HOLDS[j] <= d - 0.5) { pp = j; break; }
+      if (pp < 0) { t = 'nota'; pp = 0; } else d = Math.max(0.25, d - HOLDS[pp]);
+    }
+    const L = t === 'davul' ? 1 : Math.min(2.2, Math.max(0.75, 0.7 + 0.35 * notes[i].d));
     let x = 0, y = -3.5;
     if (i > 0) {
       const prev = plats[i - 1], T = (prev.d || 1) * spb;
@@ -460,14 +483,14 @@ export function buildSeq(notes, o = {}) {
       let best = null;
       for (const c of cands.slice(0, 12)) {       // bir adım ileri bak: sonraki notaya yer kalıyor mu?
         if (i === N - 1) { best = c; break; }
-        plats.push(qp({ t: 'nota', x: c.x, y: c.y, a: 0, L, m: notes[i].m, p: 0, d }));
+        plats.push(qp({ t, x: c.x, y: c.y, a: 0, L, m: notes[i].m, p: pp, d }));
         const z = seqZone(plats, bpm, i + 1, { L: 1.2 }); plats.pop();
         if (z.length >= 4) { best = c; break; }
       }
       if (!best) best = cands[0];
       if (best) { x = best.x; y = best.y; } else { x = prev.x + dir * 1.5; y = prev.y - 2; }
     }
-    plats.push(qp({ t: 'nota', x, y, a: 0, L, m: notes[i].m, p: 0, d }));
+    plats.push(qp({ t, x, y, a: 0, L, m: notes[i].m, p: pp, d }));
   }
   seqTimeline(plats, bpm);
   return { plats, placed: N, total: N };

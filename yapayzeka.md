@@ -40,6 +40,29 @@ https://tassamet47.github.io/seken-nota/?n=NOTES&bpm=TEMPO&ad=SONG_NAME
 - The site moves the whole melody into a pleasant octave by itself. Intervals and rhythm are what matter.
 - Very fast passages (notes under ~0.22 s apart) are slowed down automatically so the ball can bounce cleanly. Prefer the simple version of a melody: skip ornaments, trills and grace notes.
 
+## Platform types: make it sound alive
+
+Every token in `n` becomes one platform, played in order, one at a time: the ball can hit only one platform at a time. A plain note (`E4`) is a normal note platform. Put a **type in front with a dot** to use the site's other platforms. The duration works the same way (`akor.C4:2`).
+
+| Token | Platform | What it does | Good for |
+|---|---|---|---|
+| `akor.C4` | Akor (chord) | Plays a **major** triad on that root | Strong beats, start of the chorus, the final note |
+| `akor.Am3` or `minor.A3` | Akor, minor | Plays a **minor** triad | Sad or dark moments |
+| `oktav.E5` | Oktav | The note plus the octave above, bright | Climax notes, emphasis |
+| `yanki.G4` | Yankı (echo) | The note echoes and fades | The last note of a phrase, held notes |
+| `kayma.C5` | Kayma (glide) | Slides from the previous note into this one | Vocal slides, bends |
+| `ziplat.D5` | Zıplatıcı | The note with a springy "boing" | Playful or funny accents |
+| `zaman.C5:3` | Zamanlayıcı (timer) | Plays the note, **holds the ball** while ticking, then releases it | Long notes (2 beats or more) |
+| `cam.E6` | Cam (glass) | A glassy, sparkling note; the platform breaks | A few special high notes |
+| `davul.bas` / `davul.trampet` / `davul.zil` / `davul.alkis` | Davul (drum) | Kick, snare, hi-hat or clap instead of a note | Intros, fills, a beat between phrases |
+| `rampa` | Rampa | Silent: the ball just bounces through | A silent beat that still moves (like a rest) |
+
+How to use them well:
+- **Mostly plain notes.** The melody has to stay recognizable. Types are seasoning: about 1 in 5 to 1 in 8 tokens.
+- **Drums take their own beat.** They don't play at the same time as a note. Use them in gaps: a short drum intro (`davul.bas,davul.trampet,davul.bas,davul.trampet`), a fill before the chorus, or clapping between phrases.
+- Good defaults: start the chorus with `akor`, end the melody with `akor` or `yanki`, use `zaman` for notes of 2 beats or more, `oktav` for the highest note, `kayma` where the singer slides.
+- Chords use the melody note as the root. Pick major or minor so the chord fits the song's key.
+
 ## The answer you give the user
 
 1. **The link as plain text, clickable.** Don't put it inside a code block (a code block makes it unclickable) and don't hide it behind link text.
@@ -55,6 +78,10 @@ https://tassamet47.github.io/seken-nota/?n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E
 Happy Birthday (pickup and dotted rhythm):
 
 https://tassamet47.github.io/seken-nota/?n=G4:0.75,G4:0.25,A4,G4,C5,B4:2,G4:0.75,G4:0.25,A4,G4,D5,C5:2&bpm=110&ad=%C4%B0yi%20ki%20Do%C4%9Fdun
+
+Ode to Joy with platform types (chord start, held notes, echo ending):
+
+https://tassamet47.github.io/seken-nota/?n=akor.C4:2,E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,oktav.E4:1.5,D4:0.5,zaman.D4:2,davul.bas:0.5,davul.trampet:0.5,E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,D4:1.5,C4:0.5,yanki.C4:2,akor.C4:2&bpm=120&ad=Ne%C5%9Feye%20%C3%96vg%C3%BC
 
 Für Elise opening (sharps with `s`, 8-bit sound):
 

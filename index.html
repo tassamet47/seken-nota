@@ -182,6 +182,7 @@
       <label class="tog"><input type="checkbox" id="mPath" checked><span>Bilyenin yolunu ve vuruşları göster</span></label>
       <label class="tog"><input type="checkbox" id="mSnap" checked><span>Grid'e yapıştır (serbest modda)</span></label>
       <label class="tog"><input type="checkbox" id="mFree"><span>Serbest mod: sıra yok, bilye gerçek fizikle düşer</span></label>
+      <div data-hg1-install></div>
       <button class="btn lk-open" id="mLook0" type="button">🎨 Görünümü özelleştir: bilye, arka plan, notalar</button>
       <button class="btn" id="mFrame" type="button">⌖ Parkuru ortala</button>
       <button class="btn" id="mHelp" type="button">? Nasıl çalışır</button>
@@ -251,10 +252,10 @@
 </section>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=13"></script>
+<script type="module" src="app.js?v=14"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
-<!-- HG1X:start — ortak blok: ana site kartı + parlayan destek butonları (tüm sitelerde aynı) -->
+<!-- HG1X:start — ortak blok: ana site kartı, parlayan destek butonları, telefona kur, paylaşım paneli (tüm sitelerde aynı) -->
 <style id="hg1x-css">
 a[href*="shopier.com"]{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(135deg,#FFE27A 0%,#FFC53D 45%,#FF9F2E 100%)!important;color:#2B1700!important;-webkit-text-fill-color:#2B1700;font-weight:800!important;text-decoration:none!important;text-shadow:none!important;border-color:transparent!important;animation:hg1x-glow 2.4s ease-in-out infinite!important;transition:transform .15s}
 a[href*="shopier.com"] svg{color:#2B1700!important;stroke:#2B1700}
@@ -273,11 +274,129 @@ a[href*="shopier.com"].hg1x-bare{display:inline-flex;align-items:center;gap:.35e
 .hg1x-hub .hg1x-ar{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#FFC53D!important;color:#0D0A1F;font-size:18px;font-weight:900;animation:hg1x-nudge 1.8s ease-in-out infinite}
 @keyframes hg1x-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}
 @media (prefers-reduced-motion:reduce){a[href*="shopier.com"],a[href*="shopier.com"]::after,.hg1x-hub .hg1x-ar{animation:none!important}a[href*="shopier.com"]{box-shadow:0 0 0 3px rgba(255,197,61,.35),0 4px 18px -4px rgba(255,150,0,.9)}}
+.hg1x-inst{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;padding:11px 18px;border-radius:999px;border:1.5px solid rgba(255,197,61,.7);background:#141034;color:#FFF6DD;font-weight:800;font-size:14.5px;line-height:1.1;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 6px 18px -8px rgba(13,10,31,.8)}
+.hg1x-inst:active{transform:scale(.96)}
+.hg1x-inst-wrap{display:flex;justify-content:center;margin:12px auto}
+.hg1x-inst-wrap[hidden]{display:none!important}
+.hg1x-sh{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;background:rgba(6,4,16,.62);opacity:0;pointer-events:none;transition:opacity .2s;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.hg1x-sh.on{opacity:1;pointer-events:auto}
+.hg1x-sh *{box-sizing:border-box}
+.hg1x-box{width:100%;max-width:480px;max-height:92vh;overflow:auto;background:#141034;color:#FFF6DD;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid rgba(255,197,61,.35);border-bottom:0;transform:translateY(24px);transition:transform .22s;text-align:left}
+.hg1x-sh.on .hg1x-box{transform:none}
+@media (min-width:640px){.hg1x-sh{align-items:center}.hg1x-box{border-radius:22px;border-bottom:1px solid rgba(255,197,61,.35)}}
+.hg1x-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.hg1x-hd b{font-size:19px;font-weight:800;color:#FFC53D}
+.hg1x-x{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#FFF6DD;font-size:20px;line-height:1;cursor:pointer}
+.hg1x-pv{display:flex;justify-content:center;align-items:center;min-height:90px;margin:0 0 12px;border-radius:14px;background:rgba(0,0,0,.25);overflow:hidden}
+.hg1x-pv img,.hg1x-pv video{display:block;max-width:100%;max-height:38vh;border-radius:12px}
+.hg1x-pv span{font-size:13px;opacity:.7;padding:20px}
+.hg1x-main{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;padding:15px 16px;border:0;border-radius:16px;background:linear-gradient(135deg,#FFE27A,#FFC53D 50%,#FF9F2E);color:#2B1700;font-weight:800;font-size:16.5px;line-height:1.15;font-family:inherit;cursor:pointer;box-shadow:0 8px 22px -8px rgba(255,160,0,.8)}
+.hg1x-main svg{width:24px;height:24px;flex:none}
+.hg1x-main>span{display:block;text-align:left}
+.hg1x-main small{display:block;font-weight:600;font-size:12px;opacity:.75;margin-top:3px}
+.hg1x-main:disabled{opacity:.6}
+.hg1x-net{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px;margin:16px 0 6px}
+.hg1x-net button{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:#FFF6DD;font-weight:600;font-size:12px;line-height:1.1;font-family:inherit;cursor:pointer;padding:0;min-width:0}
+.hg1x-net i{width:50px;height:50px;border-radius:16px;display:grid;place-items:center;color:#fff}
+.hg1x-net svg{width:25px;height:25px}
+.hg1x-tip{font-size:13px;line-height:1.45;color:rgba(255,246,221,.85);background:rgba(255,197,61,.1);border:1px solid rgba(255,197,61,.3);border-radius:12px;padding:10px 12px;margin:10px 0 0}
+.hg1x-tip[hidden]{display:none}
+.hg1x-ol{margin:4px 0 14px;padding-left:22px;line-height:1.6;font-size:15px}
+.hg1x-ol b{color:#FFC53D}
+.hg1x-p{font-size:14.5px;line-height:1.5;opacity:.88;margin:0 0 12px}
+.hg1x-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483001;background:#0D0A1F;color:#FFF6DD;border:1px solid rgba(255,197,61,.5);padding:10px 16px;border-radius:999px;font:700 14px system-ui,sans-serif;max-width:90vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 </style>
 <script>
 (function(){
   var HUB='<a class="hg1x-hub" href="https://tassamet47.github.io/hergun1proje/" target="_blank" rel="noopener"><img src="https://tassamet47.github.io/hergun1proje/logo.webp" alt="" width="46" height="46" loading="lazy"><span class="hg1x-t"><span class="hg1x-b">Daha fazla eğlenceli ve eğitici site</span><span class="hg1x-s">Her Gün 1 Proje\'nin tüm sitelerine buradan ulaşabilirsin</span></span><span class="hg1x-ar" aria-hidden="true">→</span></a>';
+  /* ---- telefona kur ---- */
+  var IE=null, isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function standalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+  addEventListener('beforeinstallprompt',function(e){e.preventDefault();IE=e});
+  addEventListener('appinstalled',function(){IE=null;toast('Telefonuna kuruldu 🎉');instVis()});
+  function instVis(){document.querySelectorAll('[data-hg1-install]').forEach(function(w){w.hidden=standalone()})}
+  var INST='<button type="button" class="hg1x-inst" data-hg1x-act="install">📲 <span>Telefona kur</span></button>';
+  function install(){
+    if(IE){var e=IE;IE=null;e.prompt();e.userChoice.then(function(r){if(r.outcome!=='accepted')IE=e;instVis()});return}
+    var steps=isIOS?'<ol class="hg1x-ol"><li>Bu sayfayı <b>Safari</b>\'de aç.</li><li>Alttaki <b>Paylaş</b> (kare ve yukarı ok) simgesine dokun.</li><li>Listeden <b>Ana Ekrana Ekle</b>\'yi seç.</li><li>Sağ üstteki <b>Ekle</b>\'ye dokun.</li></ol>'
+      :'<ol class="hg1x-ol"><li>Bu sayfayı <b>Chrome</b>\'da aç.</li><li>Sağ üstteki <b>⋮</b> menüsüne dokun.</li><li><b>Uygulamayı yükle</b> ya da <b>Ana ekrana ekle</b>\'yi seç.</li><li><b>Yükle</b>\'ye dokun.</li></ol>';
+    sheet('<div class="hg1x-hd"><b>Telefona kur</b><button class="hg1x-x" data-hg1x-act="close" aria-label="Kapat">×</button></div><p class="hg1x-p">Ana ekranına ekle; uygulama gibi tek dokunuşla aç, internet olmadan da çalışsın. Ücretsiz, üyelik yok.</p>'+steps+'<button class="hg1x-main" data-hg1x-act="close">Tamam</button>');
+  }
+
+  /* ---- paylaşım paneli: HG1X.share({title,text,url,image,file,heading}) ---- */
+  var IC={
+    share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
+    wa:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.2.5.2.5.3.1.1.1.6-.1 1.1z"/></svg>',
+    ig:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg>',
+    tt:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 2h-3.3v13.4a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9.2a6.3 6.3 0 1 0 5.3 6.2V8.6a7.6 7.6 0 0 0 4.4 1.4V6.7a4.4 4.4 0 0 1-4.4-4.4z"/></svg>',
+    fb:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4.1c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.4H7.3v3.2h2.8V22h3.4z"/></svg>',
+    x:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z"/></svg>',
+    tg:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.4-1.5zM8.4 13.3l9.4-5.9c.5-.3.9-.1.5.2l-7.9 7.2-.3 3.3-1.7-4.8z"/></svg>',
+    link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.2 1.2"/><path d="M14 10a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.2-1.2"/></svg>',
+    dl:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>'
+  };
+  var root=null, D=null, F=null, tok=0;
+  function mount(){if(root)return;root=document.createElement('div');root.className='hg1x-sh';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.innerHTML='<div class="hg1x-box"></div>';document.body.appendChild(root);
+    root.addEventListener('click',function(e){if(e.target===root)close()});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.classList.contains('on'))close()})}
+  function sheet(html){mount();root.firstChild.innerHTML=html;root.classList.add('on');root.firstChild.scrollTop=0}
+  function close(){tok++;if(root)root.classList.remove('on')}
+  function toast(m){var n=document.createElement('div');n.className='hg1x-toast';n.textContent=m;document.body.appendChild(n);setTimeout(function(){n.remove()},2600)}
+  function canFiles(f){try{return !!(f&&navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}}
+  function full(){return (D.text?D.text+' ':'')+D.url}
+  function copyTxt(t,msg){var ok=function(){toast(msg||'Kopyalandı ✓')};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb();
+    function fb(){var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('Kopyalanamadı')}a.remove()}}
+  function download(){if(!F)return;var a=document.createElement('a');a.href=URL.createObjectURL(F);a.download=F.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},5000)}
+  function tip(h){var t=root.querySelector('.hg1x-tip');t.innerHTML=h;t.hidden=false}
+  function open(u){window.open(u,'_blank','noopener')}
+  function act(a){
+    if(a==='close')return close();
+    if(a==='install')return install();
+    if(!D)return;
+    var eu=encodeURIComponent(D.url), et=encodeURIComponent(D.text||''), ef=encodeURIComponent(full());
+    if(a==='native'){
+      if(canFiles(F))return navigator.share({files:[F],title:D.title,text:full()}).catch(function(e){if(e&&e.name!=='AbortError')navigator.share({title:D.title,text:D.text,url:D.url}).catch(function(){})});
+      if(navigator.share)return navigator.share({title:D.title,text:D.text,url:D.url}).catch(function(){});
+      copyTxt(full(),'Bağlantı kopyalandı ✓');tip('Bu tarayıcıda doğrudan paylaşım yok. Metin ve bağlantı kopyalandı; istediğin uygulamaya yapıştır.');return;
+    }
+    if(a==='wa')return open('https://wa.me/?text='+ef);
+    if(a==='fb')return open('https://www.facebook.com/sharer/sharer.php?u='+eu);
+    if(a==='x')return open('https://twitter.com/intent/tweet?text='+et+'&url='+eu);
+    if(a==='tg')return open('https://t.me/share/url?url='+eu+'&text='+et);
+    if(a==='copy')return copyTxt(full(),'Bağlantı kopyalandı ✓');
+    if(a==='dl'){download();return toast('İndirildi ✓')}
+    if(a==='ig'||a==='tt'){
+      var app=a==='ig'?'Instagram':'TikTok';
+      copyTxt(full(),'Metin kopyalandı ✓');
+      if(canFiles(F)){navigator.share({files:[F]}).catch(function(){});tip('Açılan listeden <b>'+app+'</b>\'u seç. Açıklamaya yapıştırman için metin ve bağlantı panoya kopyalandı.');return}
+      if(F){download();tip((F.type.indexOf('video')===0?'Video':'Görsel')+' indirildi ve metin kopyalandı. <b>'+app+'</b>\'u aç, '+(a==='ig'?'hikâye ya da gönderi':'yeni video')+' oluştur ve galeriden seç.');return}
+      tip('Bağlantı kopyalandı. <b>'+app+'</b>'+(a==='ig'?' hikâyende <b>Bağlantı</b> çıkartmasına ya da biyografine':' videonun açıklamasına ya da biyografine')+' yapıştırabilirsin.');
+    }
+  }
+  function share(d){
+    var my=++tok;D={title:d.title||document.title,text:d.text||'',url:d.url||location.href.split('#')[0],heading:d.heading||'Paylaş'};F=null;
+    var hasMedia=!!(d.image||d.file);
+    var nets=[['wa','WhatsApp','#25D366'],['ig','Instagram','linear-gradient(45deg,#F9CE34,#EE2A7B 50%,#6228D7)'],['tt','TikTok','#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)'],['fb','Facebook','#1877F2'],['x','X','#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)'],['tg','Telegram','#26A5E4'],['copy','Kopyala','#3B3470']];
+    if(hasMedia)nets.push(['dl','İndir','#3B3470']);
+    sheet('<div class="hg1x-hd"><b>'+D.heading+'</b><button class="hg1x-x" data-hg1x-act="close" aria-label="Kapat">×</button></div>'
+      +(hasMedia?'<div class="hg1x-pv"><span>Hazırlanıyor…</span></div>':'')
+      +'<button class="hg1x-main" data-hg1x-act="native"'+(hasMedia?' disabled':'')+'>'+IC.share+'<span>Paylaş<small>Instagram, TikTok, WhatsApp ve diğerleri</small></span></button>'
+      +'<div class="hg1x-net">'+nets.map(function(n){return '<button type="button" data-hg1x-act="'+n[0]+'"><i style="background:'+n[2]+'">'+(IC[n[0]]||IC.link)+'</i>'+n[1]+'</button>'}).join('')+'</div>'
+      +'<p class="hg1x-tip" hidden></p>');
+    if(!hasMedia)return;
+    var src=d.file||d.image;
+    Promise.resolve(typeof src==='function'?src():src).then(function(b){
+      if(my!==tok||!b)return;
+      var name=d.filename||((d.title||'paylas').toLowerCase().replace(/[^a-z0-9ğüşöçı]+/gi,'-')+(b.type.indexOf('video')===0?(b.type.indexOf('mp4')>0?'.mp4':'.webm'):'.png'));
+      F=b instanceof File?b:new File([b],name,{type:b.type||'image/png'});
+      var pv=root.querySelector('.hg1x-pv'),u=URL.createObjectURL(F),el;
+      if(F.type.indexOf('video')===0){el=document.createElement('video');el.muted=true;el.loop=true;el.autoplay=true;el.playsInline=true;el.setAttribute('playsinline','')}else{el=new Image();el.alt='Paylaşılacak görsel'}
+      el.src=u;pv.innerHTML='';pv.appendChild(el);root.querySelector('.hg1x-main').disabled=false;
+    }).catch(function(){if(my===tok){var pv=root.querySelector('.hg1x-pv');if(pv)pv.innerHTML='<span>Görsel hazırlanamadı; bağlantıyı paylaşabilirsin.</span>';root.querySelector('.hg1x-main').disabled=false}});
+  }
+  document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-hg1x-act]');if(b){e.preventDefault();act(b.getAttribute('data-hg1x-act'))}});
+  window.HG1X={share:share,install:install,close:close,toast:toast};
   function fill(){
+    document.querySelectorAll('[data-hg1-install]:not([data-done])').forEach(function(el){el.innerHTML=INST;el.classList.add('hg1x-inst-wrap');el.setAttribute('data-done','')});instVis();
     document.querySelectorAll('[data-hg1-hub]:not([data-done])').forEach(function(el){el.innerHTML=HUB;el.setAttribute('data-done','')});
     document.querySelectorAll('a[href*="shopier.com"]:not([data-hg1x])').forEach(function(a){
       a.setAttribute('data-hg1x','');

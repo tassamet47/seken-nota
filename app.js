@@ -925,11 +925,9 @@ function recDone(r) {
 }
 let lastVideo = null;
 $('bRecStop').onclick = () => finishRec();
-$('vShare').onclick = async () => {
+$('vShare').onclick = () => {
   if (!lastVideo) return;
-  if (navigator.canShare && navigator.canShare({ files: [lastVideo] })) {
-    try { await navigator.share({ files: [lastVideo], title: 'Seken Nota', text: 'Bu şarkıyı tahmin edebilir misin? 🎵' }); } catch (e) { }
-  } else { $('vDl').click(); toast('Bu cihazda doğrudan paylaşım yok, video indirildi'); }
+  HG1X.share({ heading: 'Videonu paylaş', title: 'Seken Nota', text: 'Bu şarkıyı tahmin edebilir misin? 🎵', url: location.origin + location.pathname, file: lastVideo });
 };
 
 /* ---------- şarkılar ---------- */
@@ -1029,8 +1027,7 @@ async function shareLink() {
 $('shGo').onclick = async () => {
   const url = await shareLink(); if (!url) return;
   const text = $('shGuess').checked ? 'Bilye bu şarkıyı çalıyor. Tahmin edebilir misin? 🎵' : 'Seken Nota\'da kurduğum parkuru dinle 🎵';
-  if (navigator.share) { try { await navigator.share({ title: 'Seken Nota', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  copy(url);
+  HG1X.share({ heading: 'Parkurunu paylaş', title: 'Seken Nota', text, url });
 };
 $('shCopy').onclick = async () => { const url = await shareLink(); if (url) copy(url); };
 $('shWa').onclick = async e => { e.preventDefault(); const url = await shareLink(); if (!url) return; window.open('https://wa.me/?text=' + encodeURIComponent('Bilye bu şarkıyı çalıyor. Tahmin edebilir misin? 🎵 ' + url), '_blank'); };

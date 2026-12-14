@@ -307,6 +307,41 @@ function sampleAt(t, out) {
   if (i >= n - 1) { out.x = P[2 * n - 2]; out.y = P[2 * n - 1]; return out; }
   const a = f - i; out.x = P[2 * i] + (P[2 * i + 2] - P[2 * i]) * a; out.y = P[2 * i + 1] + (P[2 * i + 3] - P[2 * i + 1]) * a; return out;
 }
+/* Döngü videosu: son notadan sonra bilye 3D bir yayla başlangıca süzülür ve durur.
+   Video tam o anda biter, başa sarınca hareket, kamera ve renkler kesintisiz devam eder. */
+const LOOPC = new THREE.Color(0xbfd8ff);
+function posAt(t, o) {
+  const R = run && run.ret;
+  if (R && t > R.t0) {
+    const s = Math.min(1, (t - R.t0) / R.D), s2 = s * s, s3 = s2 * s;
+    const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s, h01 = -2 * s3 + 3 * s2;
+    o.x = h00 * R.x0 + h10 * R.D * R.vx + h01 * R.x1; o.y = h00 * R.y0 + h10 * R.D * R.vy + h01 * R.y1;
+    const zs = Math.sin(Math.PI * s); o.z = R.z * zs * zs; return o;
+  }
+  sampleAt(t, o); o.z = 0; return o;
+}
+function setupLoop() {
+  const H = tl.hits; if (!H.length) return;
+  const spb = 60 / S.bpm, last = H[H.length - 1], lp = S.plats[last.i], hold = lp && lp.t === 'zaman' ? (E.HOLDS[lp.p] ?? 1) * spb : 0;
+  const r0 = last.t + hold + 0.2, a = { x: 0, y: 0 }, b = { x: 0, y: 0 }, st = { x: 0, y: 0 };
+  sampleAt(r0, a); sampleAt(r0 + 0.01, b); sampleAt(0, st);
+  run.ret = { t0: r0, D: 1, x0: a.x, y0: a.y, vx: (b.x - a.x) / 0.01, vy: (b.y - a.y) / 0.01, x1: st.x, y1: st.y, z: 2.4, hold };
+  run.skyT0 = clock.elapsedTime; run.rot0 = { x: ball.rotation.x, z: ball.rotation.z }; run.snapCam = true;
+  darkOn = run.light ? 1 : 0; lightCol.copy(LOOPC); ballLight.color.copy(LOOPC); ballLight.intensity = 4;
+  grid.material.uniforms.uA.value = 0.6;   // oynatmadaki ızgara parlaklığı (yoksa başta yavaşça kısılır)
+  loopTiming();
+}
+/* Videonun ne zaman biteceği: son notadan sonraki ilk nota (döngünün başı) tam vuruşa, mümkünse ölçü başına düşsün */
+function loopTiming() {
+  const H = tl.hits, R = run.ret, spb = 60 / S.bpm, REST = 0.35;   // bilye başa REST kadar erken varır: yavaş cihaz son kareleri düşürse de görüntü aynı
+  const pre = run.rec && rec && rec.a0 ? Math.max(0, run.t0 - rec.a0) : 0.3;
+  const t1 = H[0].t, tN = H[H.length - 1].t, Bn = (tN - t1) / spb;
+  let G = Math.ceil((R.hold + 0.2 + 1.25 + REST + pre + t1) / spb - 1e-6);   // en az ~1.25 sn dönüş
+  if (Math.abs(Bn - Math.round(Bn)) < 0.02) G += (4 - (Math.round(Bn) + G) % 4) % 4;
+  const tE = tN + G * spb - pre - t1;
+  R.D = tE - REST - R.t0; run.loopE = tE; run.pre = pre;
+}
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 let saveT = 0;
 function changed(keepPristine) {
   if (!keepPristine) pristine = false;
@@ -596,7 +631,8 @@ function play(opts = {}) {
   const spb = 60 / S.bpm, t0 = snd.now + 0.3;
   let prev = 0;
   for (const h of tl.hits) { const p = S.plats[h.i]; if (p) prev = snd.hit(p, t0 + h.t, h.imp, prev, spb); }
-  run = { t0, hi: 0, rec: !!opts.rec, notes: 0, done: false, onEnd: opts.onEnd || null, hold: null, light: opts.light || 0, gray: !!opts.gray };
+  run = { t0, hi: 0, rec: !!opts.rec, notes: 0, done: false, onEnd: opts.onEnd || null, hold: null, light: opts.light || 0, gray: !!opts.gray, back: 0, retS: 0 };
+  if (opts.loop) setupLoop();
   $('hud').hidden = false; trailReset = true;
   const cap = opts.caption;
   if (cap) { $('capT').textContent = cap[0]; $('capS').textContent = cap[1] || ''; $('capS').hidden = !cap[1]; $('caption').hidden = false; } else $('caption').hidden = true;
@@ -644,16 +680,21 @@ function loop() {
   let vx = 0, vy = 0;
   if (mode === 'play' && run && tl) {
     const lat = run.rec ? 0 : ((snd.ctx.outputLatency || 0) + (snd.ctx.baseLatency || 0));
-    const t = snd.now - run.t0 - lat;
-    sampleAt(Math.max(0, t), bp); sampleAt(Math.max(0, t) + 0.02, bq); vx = (bq.x - bp.x) / 0.02; vy = (bq.y - bp.y) / 0.02;
+    let t = snd.now - run.t0 - lat;
+    if (run.loopE && t >= run.loopE) { t = run.loopE; run.endNow = true; }
+    run.tNow = t;
+    if (run.ret) { const s = Math.max(0, Math.min(1, (t - run.ret.t0) / run.ret.D)); run.retS = s; run.back = smoothstep(0.2, 1, s); }
+    posAt(Math.max(0, t), bp); posAt(Math.max(0, t + 0.02), bq); vx = (bq.x - bp.x) / 0.02; vy = (bq.y - bp.y) / 0.02;
     while (run.hi < tl.hits.length && tl.hits[run.hi].t <= t) fxHit(tl.hits[run.hi++]);
     const tt = Math.max(0, t); $('hudT').textContent = `${Math.floor(tt / 60)}:${String(Math.floor(tt % 60)).padStart(2, '0')}`; $('hudN').textContent = `${run.notes} nota`;
-    if (t > tl.dur + 0.4) finish();
+    if (!run.loopE && t > tl.dur + 0.4) finish();
     if (run.hold) {
       const hd = run.hold; if (t >= hd.t0 && t <= hd.t1) { holdRing.position.set(bp.x, bp.y, 0.05); holdRing.rotation.z = -T * 6; holdRing.material.color.copy(hd.col); const ph = ((t - hd.t0) / (30 / S.bpm)) % 1; holdRing.material.opacity = 0.5 + 0.5 * (1 - ph); holdRing.scale.setScalar(1 + 0.2 * (1 - ph)); } else if (t > hd.t1) { holdRing.material.opacity = 0; run.hold = null; }
     }
     // kamera
-    const k = 1 - Math.exp(-dt * 4.5);
+    let k = 1 - Math.exp(-dt * 4.5);
+    if (run.snapCam) { k = 1; run.snapCam = false; }
+    if (run.ret) k = Math.max(k, smoothstep(0.5, 1, run.retS));   // dönüşün sonunda kamera tam yerine otursun
     tmpL.set(bp.x + vx * 0.1, bp.y + vy * 0.1 - 0.5, 0);
     look.lerp(tmpL, k);
     const tn = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wantW = camMode === 'follow' ? 7 : 15;
@@ -673,38 +714,50 @@ function loop() {
     startRing.visible = true; startRing.position.set(S.start.x, S.start.y, 0.02); startRing.scale.setScalar(1 + 0.12 * Math.sin(T * 3));
     ballLight.color.set(0xffffff); ballLight.intensity = 2.5;
   }
-  ball.position.set(bp.x, bp.y, 0); ball.rotation.z -= dt * (vx * 2); ball.rotation.x += dt * vy;
+  const bz = mode === 'play' ? bp.z || 0 : 0;
+  ball.position.set(bp.x, bp.y, bz); ball.rotation.z -= dt * (vx * 2); ball.rotation.x += dt * vy;
+  if (mode === 'play' && run && run.ret && run.retS > 0) {   // dönüşte bilyenin dönüşü, ışığı ve rengi başlangıca gelsin
+    const w = smoothstep(0.55, 1, run.retS);
+    ball.rotation.z = wrapA(ball.rotation.z) + wrapA(run.rot0.z - wrapA(ball.rotation.z)) * w;
+    ball.rotation.x = wrapA(ball.rotation.x) + wrapA(run.rot0.x - wrapA(ball.rotation.x)) * w;
+    lightCol.lerp(LOOPC, run.back); ballLight.color.copy(lightCol);
+  }
   if (mode === 'play') { core.material.color.copy(lightCol).lerp(WHITE, 0.45); halo.material.color.copy(lightCol).lerp(WHITE, 0.3); } else { core.material.color.set(0x9fc4ff); halo.material.color.set(0x5f7fbf); }
-  ballLight.position.set(bp.x, bp.y, 1.0);
+  ballLight.position.set(bp.x, bp.y, 1.0 + bz);
   if (mode === 'play') ballLight.intensity += (4 - ballLight.intensity) * Math.min(1, dt * 3);
 
   // iz
   if (mode === 'play') {
-    const tt = Math.max(0, snd.now - run.t0 - (run.rec ? 0 : ((snd.ctx.outputLatency || 0) + (snd.ctx.baseLatency || 0))));
-    for (let i = 0; i < TRAIL; i++) { sampleAt(Math.max(0, tt - i * 0.009), bq); trailPos[i * 3] = bq.x; trailPos[i * 3 + 1] = bq.y; trailPos[i * 3 + 2] = 0; }
-    for (let i = 0; i < TRAIL; i++) { const f = Math.pow(1 - i / TRAIL, 1.6) * 0.9; trailCol[i * 3] = lightCol.r * f; trailCol[i * 3 + 1] = lightCol.g * f; trailCol[i * 3 + 2] = lightCol.b * f; }
+    const tt = Math.max(0, run.tNow ?? (snd.now - run.t0 - (run.rec ? 0 : ((snd.ctx.outputLatency || 0) + (snd.ctx.baseLatency || 0)))));
+    for (let i = 0; i < TRAIL; i++) { posAt(Math.max(0, tt - i * 0.009), bq); trailPos[i * 3] = bq.x; trailPos[i * 3 + 1] = bq.y; trailPos[i * 3 + 2] = bq.z; }
+    const tf = 1 - smoothstep(0.6, 1, run.retS || 0);
+    for (let i = 0; i < TRAIL; i++) { const f = Math.pow(1 - i / TRAIL, 1.6) * 0.9 * tf; trailCol[i * 3] = lightCol.r * f; trailCol[i * 3 + 1] = lightCol.g * f; trailCol[i * 3 + 2] = lightCol.b * f; }
     trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.color.needsUpdate = true; trail.visible = true;
   } else trail.visible = false;
 
   // platform parlaklığı
-  const editing = mode === 'edit', gray = !editing && !!(run && run.gray);
+  const editing = mode === 'edit', gray = !editing && !!(run && run.gray), back = (!editing && run && run.back) || 0;
   for (const p of S.plats) {
     const m = meshes.get(p._id); if (!m) continue; const ud = m.userData;
     ud.flash *= Math.exp(-dt * 5);
     let base;
     if (editing) base = hitSet.has(S.plats.indexOf(p)) ? 0.75 : 0.2;
-    else base = ud.lit ? 0.8 : (gray ? 0.32 : 0.1);
+    const litF = ud.lit ? 1 - back : 0;   // döngü videosunun sonunda boyalar başlangıçtaki haline döner
+    if (!editing) base = (gray ? 0.32 : 0.1) + (0.8 - (gray ? 0.32 : 0.1)) * litF;
     if (p.t === 'rampa') base *= 0.5;
     // renksiz başla, bilye dokununca boyan ve öyle kal
     const tgt = gray && !ud.lit ? 0 : 1; ud.cm += (tgt - ud.cm) * Math.min(1, dt * (tgt ? 9 : 40));
+    if (gray && back) ud.cm = Math.min(ud.cm, litF);
+    if (ud.broken && back) m.visible = true;
+    const bf = ud.broken ? back : 1;
     ud.mat.emissive.copy(GREY).lerp(ud.col, ud.cm); ud.edges.material.color.copy(GREY).lerp(ud.col, ud.cm);
     let lf = 1;
     if (darkOn > 0.001) { const dd = Math.hypot(p.x - ball.position.x, p.y - ball.position.y) - p.L * 0.3, R = run && run.light || 4; lf = 1 - darkOn * (1 - (0.03 + 0.97 * smoothstep(R, R * 0.3, dd))); }
-    if (ud.lit && gray) lf = Math.max(lf, 0.55);
+    if (litF && gray) lf = Math.max(lf, 0.55 * litF + lf * (1 - litF));
     ud.mat.emissiveIntensity = (base + ud.flash * 1.4) * lf;
-    ud.edges.material.opacity = (editing ? 0.9 : (ud.lit ? 0.95 : 0.35)) * lf;
+    ud.edges.material.opacity = (editing ? 0.9 : 0.35 + 0.6 * litF) * lf * bf;
     if (ud.spr) ud.spr.material.opacity = lf;
-    ud.mat.color.copy(GREY_BODY).lerp(ud.bodyCol, ud.cm).multiplyScalar(lf); ud.mat.envMapIntensity = lf; if (p.t === 'cam') ud.mat.opacity = ud.op * lf;
+    ud.mat.color.copy(GREY_BODY).lerp(ud.bodyCol, ud.cm).multiplyScalar(lf); ud.mat.envMapIntensity = lf; if (p.t === 'cam') ud.mat.opacity = ud.op * lf * bf;
     if (ud.spr) ud.spr.visible = editing || p.t === 'zaman' || p.t === 'ziplat';
     const sc = 1 + ud.flash * 0.08; m.scale.set(1, sc, sc);
     if (editing && ud.broken) { m.visible = true; ud.broken = false; }
@@ -742,13 +795,17 @@ function loop() {
   grid2.material.uniforms.uR.value = editing ? Math.max(20, camE.d * 1.5) : 22;
 
   // karanlık mod ve gökyüzü
-  sky.position.copy(camera.position); sky.material.uniforms.uT.value = T;
+  sky.position.copy(camera.position);
+  if (mode === 'play' && run && run.loopE) { const L = run.loopE + run.pre, tv = Math.max(0, (run.tNow || 0) + run.pre); sky.material.uniforms.uT.value = run.skyT0 + L / (2 * Math.PI) * Math.sin(2 * Math.PI * tv / L); }
+  else sky.material.uniforms.uT.value = T;
   sky.material.uniforms.uDim.value = 1 - darkOn * 0.45;
   amb.intensity = 0.7 - darkOn * 0.6; dir.intensity = 0.6 - darkOn * 0.55;
   ballLight.distance = 9 + (((run && run.light) || 4) * 1.4 - 9) * darkOn;
   for (const g of [grid, grid2]) { const u = g.material.uniforms; u.uLOn.value = darkOn; u.uLR.value = (run && run.light) || 4; u.uBall.value.set(ball.position.x, ball.position.y); }
   composer.render();
   if (rec) recFrame();
+  if (rec && rec.pending) { rec.pending = false; rec.mr.start(250); rec.a0 = snd.now; rec.t0 = performance.now(); if (run && run.ret) loopTiming(); }
+  if (mode === 'play' && run && run.endNow) { if (rec) finishRec(true); else stop(); }
   requestAnimationFrame(loop);
 }
 
@@ -785,11 +842,12 @@ async function startRec(capMode) {
   const mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 7e6, audioBitsPerSecond: 160000 } : undefined);
   const chunks = []; mr.ondataavailable = e => e.data.size && chunks.push(e.data);
   const name = songName();
-  rec = { mr, rx, rc, chunks, capMode, mime: mr.mimeType || mime, t0: performance.now(), name };
-  mr.start(250);
+  rec = { mr, rx, rc, chunks, capMode, mime: mr.mimeType || mime, t0: performance.now(), name, pending: vid.loop };
+  if (!vid.loop) { mr.start(250); rec.a0 = snd.now; }   // döngüde kayıt, ilk kare çizildikten sonra başlar (siyah kare olmasın)
   $('recbar').hidden = false;
   rec.tick = setInterval(() => { const s = Math.floor((performance.now() - rec.t0) / 1000); $('recT').textContent = `Kaydediliyor ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500);
-  setTimeout(() => play({ rec: true, caption: null, light: vid.dark ? vid.r : 0, gray: vid.gray }), 350);
+  const go = () => play({ rec: true, caption: null, light: vid.dark ? vid.r : 0, gray: vid.gray, loop: vid.loop });
+  if (vid.loop) go(); else setTimeout(go, 350);
 }
 function songName() { return S.ans || (E.SONGS.find(s => s.id === S.song) || {}).ad || ''; }
 function recFrame() {
@@ -808,12 +866,16 @@ function recFrame() {
   rx.restore();
 }
 function roundRect(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
-function finishRec() {
+function finishRec(now) {
   if (!rec) return; const r = rec; rec = null;
   clearInterval(r.tick); $('recbar').hidden = true;
+  if (r.pending) { stop(true); body.classList.remove('rec'); resize(); return; }   // kayıt hiç başlamadan durduruldu
+  if (now) { r.mr.onstop = recDone(r); r.mr.stop(); stop(true); return; }   // döngü: tam son karede kes
   stop(true);
-  setTimeout(() => {
-    r.mr.onstop = () => {
+  setTimeout(() => { r.mr.onstop = recDone(r); r.mr.stop(); }, 300);
+}
+function recDone(r) {
+  return () => {
       body.classList.remove('rec'); resize();
       const type = (r.mime || 'video/webm').split(';')[0], ext = type.includes('mp4') ? 'mp4' : 'webm';
       const blob = new Blob(r.chunks, { type }), url = URL.createObjectURL(blob);
@@ -822,9 +884,7 @@ function finishRec() {
       $('vInfo').textContent = `${(blob.size / 1048576).toFixed(1)} MB · ${ext.toUpperCase()}` + (ext === 'webm' ? ' · Instagram MP4 istiyorsa Safari ya da güncel Chrome ile kaydet.' : '');
       lastVideo = new File([blob], `seken-nota.${ext}`, { type });
       openModal('mVideo');
-    };
-    r.mr.stop();
-  }, 300);
+  };
 }
 let lastVideo = null;
 $('bRecStop').onclick = () => finishRec();
@@ -938,13 +998,14 @@ $('shGo').onclick = async () => {
 $('shCopy').onclick = async () => { const url = await shareLink(); if (url) copy(url); };
 $('shWa').onclick = async e => { e.preventDefault(); const url = await shareLink(); if (!url) return; window.open('https://wa.me/?text=' + encodeURIComponent('Bilye bu şarkıyı çalıyor. Tahmin edebilir misin? 🎵 ' + url), '_blank'); };
 function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Bağlantı kopyalandı'), () => { prompt('Bağlantıyı kopyala:', t); }); }
-const vid = (() => { try { return { dark: true, r: 4.5, gray: true, ...JSON.parse(localStorage.getItem('bilye:vid') || '{}') }; } catch (e) { return { dark: true, r: 4.5, gray: true }; } })();
+const vid = (() => { try { return { dark: true, r: 4.5, gray: true, loop: true, ...JSON.parse(localStorage.getItem('bilye:vid') || '{}') }; } catch (e) { return { dark: true, r: 4.5, gray: true, loop: true }; } })();
 const saveVid = () => { try { localStorage.setItem('bilye:vid', JSON.stringify(vid)); } catch (e) { } };
-function vidUI() { $('vGray').checked = vid.gray; $('vDark').checked = vid.dark; $('vRad').value = vid.r; $('vRadV').textContent = vid.r; $('vDarkBox').style.opacity = vid.dark ? 1 : 0.35; $('vRad').disabled = !vid.dark; }
+function vidUI() { $('vLoop').checked = vid.loop; $('vGray').checked = vid.gray; $('vDark').checked = vid.dark; $('vRad').value = vid.r; $('vRadV').textContent = vid.r; $('vDarkBox').style.opacity = vid.dark ? 1 : 0.35; $('vRad').disabled = !vid.dark; }
 $('vGray').onchange = e => { vid.gray = e.target.checked; saveVid(); };
+$('vLoop').onchange = e => { vid.loop = e.target.checked; saveVid(); };
 $('vDark').onchange = e => { vid.dark = e.target.checked; saveVid(); vidUI(); };
 $('vRad').oninput = e => { vid.r = +e.target.value; saveVid(); vidUI(); if (mode === 'play' && run && run.light) run.light = vid.r; };
-$('vPrev').onclick = () => { if (!S.plats.length) return toast('Önce birkaç platform yerleştir'); closeModals(); play({ light: vid.dark ? vid.r : 0, gray: vid.gray }); };
+$('vPrev').onclick = () => { if (!S.plats.length) return toast('Önce birkaç platform yerleştir'); closeModals(); play({ light: vid.dark ? vid.r : 0, gray: vid.gray, loop: vid.loop }); };
 vidUI();
 $('vGo').onclick = () => startRec(vCap);
 
@@ -1117,4 +1178,4 @@ requestAnimationFrame(loop);
 boot();
 
 /* test kancaları */
-window.__bm = { S, E, get zone() { return zoneSet; }, computeZone, screen: (x, y) => { const v = new THREE.Vector3(x, y, 0).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, play, stop, buildSong, readAiLink, get tl() { return tl; }, get mode() { return mode; }, recompute, frameAll, select: i => select(S.plats[i]), snapToBeat: i => snapToBeat(S.plats[i]), setCam: m => { camMode = m; updTransport(); } };
+window.__bm = { S, E, get zone() { return zoneSet; }, computeZone, screen: (x, y) => { const v = new THREE.Vector3(x, y, 0).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, play, stop, buildSong, readAiLink, posAt, get run() { return run; }, get tl() { return tl; }, get mode() { return mode; }, recompute, frameAll, select: i => select(S.plats[i]), snapToBeat: i => snapToBeat(S.plats[i]), setCam: m => { camMode = m; updTransport(); } };

@@ -15,6 +15,7 @@ const NOTE_HEX = ['#FF3D6E', '#FF6A3D', '#FF9A3D', '#FFC93D', '#FFEE3D', '#9DFF3
 const DRUM_HEX = ['#FF4D6D', '#FFD166', '#9BF6FF', '#F4A3FF'];
 const TYPE_HEX = { nota: null, akor: '#FFC93D', oktav: '#3DFFE0', yanki: '#4D7BFF', kayma: '#9DFF3D', ziplat: '#FF6A3D', zaman: '#FFEE3D', cam: '#BFF6FF', davul: '#FF4D6D', rampa: '#8C93B8' };
 const DEPTH = 0.7;
+const GREY = new THREE.Color(0x8a90a8), GREY_BODY = new THREE.Color(0x1c1e26);
 const platHex = p => p.t === 'davul' ? DRUM_HEX[p.p || 0] : p.t === 'rampa' ? '#8C93B8' : NOTE_HEX[((p.m % 12) + 12) % 12];
 
 /* ---------- durum ---------- */
@@ -241,7 +242,7 @@ function makeMesh(p) {
     spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: symTex(E.TYPES[p.t].sym, hex), transparent: true, depthWrite: false }));
     spr.scale.set(0.42, 0.42, 1); spr.position.set(0, 0.36, 0); g.add(spr);
   }
-  g.userData = { key: keyOf(p), mat, edges, spr, col, bodyCol: mat.color.clone(), op: mat.opacity, flash: 0, lit: 0, broken: false };
+  g.userData = { key: keyOf(p), mat, edges, spr, col, bodyCol: mat.color.clone(), op: mat.opacity, flash: 0, lit: 0, broken: false, cm: 1 };
   scene.add(g); return g;
 }
 function syncMeshes() {
@@ -595,7 +596,7 @@ function play(opts = {}) {
   const spb = 60 / S.bpm, t0 = snd.now + 0.3;
   let prev = 0;
   for (const h of tl.hits) { const p = S.plats[h.i]; if (p) prev = snd.hit(p, t0 + h.t, h.imp, prev, spb); }
-  run = { t0, hi: 0, rec: !!opts.rec, notes: 0, done: false, onEnd: opts.onEnd || null, hold: null, light: opts.light || 0 };
+  run = { t0, hi: 0, rec: !!opts.rec, notes: 0, done: false, onEnd: opts.onEnd || null, hold: null, light: opts.light || 0, gray: !!opts.gray };
   $('hud').hidden = false; trailReset = true;
   const cap = opts.caption;
   if (cap) { $('capT').textContent = cap[0]; $('capS').textContent = cap[1] || ''; $('capS').hidden = !cap[1]; $('caption').hidden = false; } else $('caption').hidden = true;
@@ -686,20 +687,24 @@ function loop() {
   } else trail.visible = false;
 
   // platform parlaklığı
-  const editing = mode === 'edit';
+  const editing = mode === 'edit', gray = !editing && !!(run && run.gray);
   for (const p of S.plats) {
     const m = meshes.get(p._id); if (!m) continue; const ud = m.userData;
     ud.flash *= Math.exp(-dt * 5);
     let base;
     if (editing) base = hitSet.has(S.plats.indexOf(p)) ? 0.75 : 0.2;
-    else base = ud.lit ? 0.8 : 0.1;
+    else base = ud.lit ? 0.8 : (gray ? 0.32 : 0.1);
     if (p.t === 'rampa') base *= 0.5;
+    // renksiz başla, bilye dokununca boyan ve öyle kal
+    const tgt = gray && !ud.lit ? 0 : 1; ud.cm += (tgt - ud.cm) * Math.min(1, dt * (tgt ? 9 : 40));
+    ud.mat.emissive.copy(GREY).lerp(ud.col, ud.cm); ud.edges.material.color.copy(GREY).lerp(ud.col, ud.cm);
     let lf = 1;
     if (darkOn > 0.001) { const dd = Math.hypot(p.x - ball.position.x, p.y - ball.position.y) - p.L * 0.3, R = run && run.light || 4; lf = 1 - darkOn * (1 - (0.03 + 0.97 * smoothstep(R, R * 0.3, dd))); }
+    if (ud.lit && gray) lf = Math.max(lf, 0.55);
     ud.mat.emissiveIntensity = (base + ud.flash * 1.4) * lf;
     ud.edges.material.opacity = (editing ? 0.9 : (ud.lit ? 0.95 : 0.35)) * lf;
     if (ud.spr) ud.spr.material.opacity = lf;
-    ud.mat.color.copy(ud.bodyCol).multiplyScalar(lf); ud.mat.envMapIntensity = lf; if (p.t === 'cam') ud.mat.opacity = ud.op * lf;
+    ud.mat.color.copy(GREY_BODY).lerp(ud.bodyCol, ud.cm).multiplyScalar(lf); ud.mat.envMapIntensity = lf; if (p.t === 'cam') ud.mat.opacity = ud.op * lf;
     if (ud.spr) ud.spr.visible = editing || p.t === 'zaman' || p.t === 'ziplat';
     const sc = 1 + ud.flash * 0.08; m.scale.set(1, sc, sc);
     if (editing && ud.broken) { m.visible = true; ud.broken = false; }
@@ -784,7 +789,7 @@ async function startRec(capMode) {
   mr.start(250);
   $('recbar').hidden = false;
   rec.tick = setInterval(() => { const s = Math.floor((performance.now() - rec.t0) / 1000); $('recT').textContent = `Kaydediliyor ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500);
-  setTimeout(() => play({ rec: true, caption: null, light: vid.dark ? vid.r : 0 }), 350);
+  setTimeout(() => play({ rec: true, caption: null, light: vid.dark ? vid.r : 0, gray: vid.gray }), 350);
 }
 function songName() { return S.ans || (E.SONGS.find(s => s.id === S.song) || {}).ad || ''; }
 function recFrame() {
@@ -932,12 +937,13 @@ $('shGo').onclick = async () => {
 $('shCopy').onclick = async () => { const url = await shareLink(); if (url) copy(url); };
 $('shWa').onclick = async e => { e.preventDefault(); const url = await shareLink(); if (!url) return; window.open('https://wa.me/?text=' + encodeURIComponent('Bilye bu şarkıyı çalıyor. Tahmin edebilir misin? 🎵 ' + url), '_blank'); };
 function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Bağlantı kopyalandı'), () => { prompt('Bağlantıyı kopyala:', t); }); }
-const vid = (() => { try { return { dark: true, r: 4.5, ...JSON.parse(localStorage.getItem('bilye:vid') || '{}') }; } catch (e) { return { dark: true, r: 4.5 }; } })();
+const vid = (() => { try { return { dark: true, r: 4.5, gray: true, ...JSON.parse(localStorage.getItem('bilye:vid') || '{}') }; } catch (e) { return { dark: true, r: 4.5, gray: true }; } })();
 const saveVid = () => { try { localStorage.setItem('bilye:vid', JSON.stringify(vid)); } catch (e) { } };
-function vidUI() { $('vDark').checked = vid.dark; $('vRad').value = vid.r; $('vRadV').textContent = vid.r; $('vDarkBox').style.opacity = vid.dark ? 1 : 0.35; $('vRad').disabled = !vid.dark; }
+function vidUI() { $('vGray').checked = vid.gray; $('vDark').checked = vid.dark; $('vRad').value = vid.r; $('vRadV').textContent = vid.r; $('vDarkBox').style.opacity = vid.dark ? 1 : 0.35; $('vRad').disabled = !vid.dark; }
+$('vGray').onchange = e => { vid.gray = e.target.checked; saveVid(); };
 $('vDark').onchange = e => { vid.dark = e.target.checked; saveVid(); vidUI(); };
 $('vRad').oninput = e => { vid.r = +e.target.value; saveVid(); vidUI(); if (mode === 'play' && run && run.light) run.light = vid.r; };
-$('vPrev').onclick = () => { if (!S.plats.length) return toast('Önce birkaç platform yerleştir'); closeModals(); play({ light: vid.dark ? vid.r : 0 }); };
+$('vPrev').onclick = () => { if (!S.plats.length) return toast('Önce birkaç platform yerleştir'); closeModals(); play({ light: vid.dark ? vid.r : 0, gray: vid.gray }); };
 vidUI();
 $('vGo').onclick = () => startRec(vCap);
 

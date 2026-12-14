@@ -161,7 +161,8 @@ export function parseSong(str, transpose = 12) {
 const SOLF = { do: 0, re: 2, mi: 4, fa: 5, sol: 7, la: 9, si: 11 };
 export function parseLoose(str, maxN = 400) {
   const out = []; let b = 0, oct = 4;
-  for (const tok of String(str).split(/[\s,;|]+/)) {
+  // E4-E4 gibi tireli yazım ve tırnak/parantez de tolere edilir; tek başına "-" es demektir
+  for (const tok of String(str).replace(/[\[\]{}()"'`]/g, ' ').split(/[\s,;|]+|-(?=[A-Za-z])/)) {
     if (!tok || out.length >= maxN) continue;
     const [nm, ds] = tok.split(/[:*]/);
     let d = 1;

@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import * as E from './engine.js?v=5';
+import * as E from './engine.js?v=6';
 import { Sound, INSTS } from './audio.js?v=4';
 
 const $ = id => document.getElementById(id);
@@ -998,22 +998,29 @@ let aiSong = null;
 function readAiLink() {
   // "?n=E5,D#5" yazılırsa tarayıcı # sonrasını hash'e atar; ikisini birleştirince notalar geri gelir
   let raw = location.search.slice(1) + (location.hash.startsWith('#p=') ? '' : location.hash);
-  raw = raw.replace(/^#/, '');
+  raw = raw.replace(/^#/, '').replace(/&amp;/gi, '&');  // HTML'den kopyalanan &amp; da olur
   const q = {};
   for (const part of raw.split('&')) {
     const i = part.indexOf('='); if (i < 1) continue;
     let v = part.slice(i + 1).replace(/\+/g, ' ');
     try { v = decodeURIComponent(v); } catch (e) { try { v = decodeURIComponent(v.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch (e2) { } }
-    q[part.slice(0, i).toLowerCase()] = v;
+    q[part.slice(0, i).toLowerCase().replace(/^amp;/, '')] = v;
   }
   const n = q.n || q.notalar || q.nota || q.notes || q.melodi;
   if (!n) return null;
   const notes = E.parseLoose(n, 400);
   if (notes.length < 2) return null;
-  const bpm = Math.max(40, Math.min(240, Math.round(parseFloat(q.bpm || q.tempo) || 120)));
+  let bpm = Math.max(40, Math.min(240, Math.round(parseFloat(q.bpm || q.tempo) || 120)));
+  // Bilye 0.22 sn'den kısa sekişlerde platformların içinden geçer: notaların çoğu çok hızlıysa tempoyu düşür (en fazla %40)
+  const gaps = notes.slice(1).map((x, i) => x.b - notes[i].b).sort((a, c) => a - c);
+  const g10 = gaps[Math.floor(gaps.length * 0.1)] || 1, want = bpm;
+  if (g10 * 60 / bpm < 0.22) bpm = Math.max(40, Math.round(Math.max(g10 * 60 / 0.22, want * 0.6)));
+  // 2.2 sn'den uzun boşluklar (uzun esler) bilyeyi uçurur: kısalt
+  const maxB = 2.2 * bpm / 60; let cut = 0;
+  for (let i = 1; i < notes.length; i++) { const gap = notes[i].b - cut - notes[i - 1].b; if (gap > maxB) cut += gap - maxB; notes[i].b -= cut; }
   const si = String(q.ses || q.inst || q.enstruman || '').toLowerCase();
   const inst = /marimba/.test(si) ? 1 : /8|bit|retro|chip/.test(si) ? 2 : /kristal|crystal/.test(si) ? 0 : -1;
-  return { id: 'ai', ad: String(q.ad || q.name || q.title || q.sarki || '').trim().slice(0, 40), alt: '', zor: 'ORTA', bpm, notes, inst };
+  return { id: 'ai', ad: String(q.ad || q.name || q.title || q.sarki || '').trim().slice(0, 40), alt: '', zor: 'ORTA', bpm, want, notes, inst };
 }
 async function openAiSong(song) {
   aiSong = song; guest = true; S.seq = true; S.start = { x: 0, y: 0 };
@@ -1025,7 +1032,7 @@ async function openAiSong(song) {
 function aiFlow() {
   const nm = aiSong.ad;
   $('gTitle').textContent = nm ? `Yapay zeka senin için kurdu: ${nm}` : 'Yapay zeka senin için bir melodi kurdu';
-  $('gSub').textContent = `${aiSong.notes.length} nota, ${S.bpm} BPM. Bilyeyi bırak, platformlar sırayla çalsın.`;
+  $('gSub').textContent = `${aiSong.notes.length} nota, ${S.bpm} BPM${aiSong.want !== S.bpm ? ` (notalar çok hızlıydı, bilye rahat seksin diye ${aiSong.want}'den düşürüldü)` : ''}. Bilyeyi bırak, platformlar sırayla çalsın.`;
   $('gZor').hidden = true; $('gOpts').hidden = true;
   $('gActs').innerHTML = '<button class="btn primary wide" id="gPlay" type="button">▶ Dinle</button>';
   $('gPlay').onclick = aiListen;
@@ -1045,21 +1052,21 @@ function aiAfter() {
 }
 function aiText(song) {
   const s = song || 'ŞARKI ADI';
-  return `"${s}" şarkısının ana melodisini Seken Nota sitesinde çalacak bir bağlantı hazırla.\n\n` +
+  return `"${s}" şarkısının en sevilen kısmının melodisini Seken Nota sitesinde çalacak bir bağlantı hazırla. Seken Nota ücretsiz, reklamsız, kişisel kullanım için bir müzik oyuncağı: sadece birkaç ölçülük tek sesli melodiyi tek tek notalarla çalar, söz ya da ses kaydı kullanmaz. Söz yazma, sadece kısa melodiyi ver.\n\n` +
     `Önce şarkıyı iyice araştır: internette şarkının piyano notalarını bul ("piano notes", "piano letter notes", "piyano notaları"), birkaç kaynağı karşılaştır ve piyanonun sağ el melodisini kullan. Şarkının en sevilen, herkesin tanıdığı kısmını seç (genelde nakarat ya da meşhur giriş), sadece ilk kıtayı değil. Ritmi de notalardan kontrol et.\n\n` +
-    `Biçim: ${SITE}?ad=ŞARKI_ADI&bpm=TEMPO&n=NOTALAR\n` +
+    `Biçim: ${SITE}?n=NOTALAR&bpm=TEMPO&ad=ŞARKI_ADI\n` +
     `- NOTALAR virgülle ayrılır, boşluk yok. Her nota: harf + oktav (C4, A4, E5).\n` +
     `- Diyez için s yaz (Fs4 = Fa diyez 4), bemol için b (Bb4). # kullanma.\n` +
     `- Süre vuruş cinsinden, iki noktadan sonra: G4:2 = 2 vuruş, E4:0.5 = yarım vuruş. Yazılmazsa 1 vuruş.\n` +
     `- Es (sessizlik) için R yaz: R:1, R:0.5.\n` +
-    `- Tek ses (piyanonun sağ eli), en fazla 150 nota. Ritmi doğru yaz, tanınabilirlik süreden gelir.\n` +
+    `- Tek ses (piyanonun sağ eli), 8-16 ölçü, en fazla 150 nota. Ritmi doğru yaz, tanınabilirlik süreden gelir.\n` +
     `- ad içindeki boşlukları %20 yap. bpm 40-240 arası.\n` +
-    `Örnek: ${SITE}?ad=Ne%C5%9Feye%20%C3%96vg%C3%BC&bpm=120&n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2\n\n` +
-    `Sonunda tek bir tıklanabilir bağlantı ver. Ayrıntılı tarif: ${SITE}yapayzeka.md`;
+    `Örnek: ${SITE}?n=E4,E4,F4,G4,G4,F4,E4,D4,C4,C4,D4,E4,E4:1.5,D4:0.5,D4:2&bpm=120&ad=Ne%C5%9Feye%20%C3%96vg%C3%BC\n\n` +
+    `Sonunda bağlantıyı kod bloğuna koymadan, tek bir tıklanabilir bağlantı olarak ver. Ayrıntılı tarif: ${SITE}yapayzeka.md`;
 }
 function aiPrompt() {
   const t = aiText($('aiSong').value.trim()), q = encodeURIComponent(t);
-  $('aiGpt').href = 'https://chatgpt.com/?q=' + q;
+  $('aiGpt').href = 'https://chatgpt.com/?hints=search&q=' + q;
   $('aiClaude').href = 'https://claude.ai/new?q=' + q;
   $('aiGrok').href = 'https://grok.com/?q=' + q;
 }

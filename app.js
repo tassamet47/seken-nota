@@ -895,8 +895,8 @@ function recFrame() {
     rx.fillStyle = 'rgba(0,0,0,.85)'; roundRect(rx, RW / 2 - w / 2 - 14, y - size * 0.82, w + 28, size * 1.24, 10); rx.fill();
     rx.fillStyle = '#fff'; rx.textAlign = 'center'; rx.textBaseline = 'alphabetic'; rx.fillText(txt, RW / 2, y + size * 0.16);
   };
-  if (capMode === 'guess') { box('şarkıyı tahmin et', 365, 54); box(`zorluk: ${S.zor || 'ORTA'}`, 435, 40); }
-  else if (capMode === 'name' && rec.name) box(rec.name, 365, 52);
+  if (capMode === 'guess') { box('şarkıyı tahmin et', 350, 54); box(`zorluk: ${S.zor || 'ORTA'}`, 420, 40); }
+  else if (capMode === 'name' && rec.name) box(rec.name, 350, 52);
   rx.save(); rx.textAlign = 'center'; rx.shadowColor = '#8B5CFF'; rx.shadowBlur = 18; rx.fillStyle = '#fff';
   rx.font = '700 34px "Chakra Petch", system-ui, sans-serif'; rx.fillText('SEKEN NOTA', RW / 2, RH - 92);
   rx.shadowBlur = 0; rx.fillStyle = 'rgba(200,230,255,.8)'; rx.font = '600 20px Figtree, system-ui, sans-serif'; rx.fillText('tassamet47.github.io/seken-nota', RW / 2, RH - 60);

@@ -225,3 +225,6 @@ body.rec .top,body.rec .dock,body.rec .insp,body.rec .hint{display:none!importan
 .lk-imgbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .lk-imgbtn i{width:22px;height:16px;border-radius:4px;border:1.5px dashed var(--line);background-size:cover;background-position:center;flex:none}
 .lk-imgbtn i.has{border:0}
+/* Telefonda oyun sahnesinin üstündeki buzlu cam katmanları her karede yeniden hesaplanıp kastırıyordu; yerine opak zemin */
+@media (pointer:coarse){*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}:root{--panel:rgba(14,12,30,.93);--panel2:rgba(24,21,48,.97)}}
+@media (max-width:385px){.transport{gap:4px!important;padding:0 10px!important}.tbtn{width:49px}.play{min-width:108px;font-size:16px}}

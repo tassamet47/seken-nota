@@ -54,18 +54,21 @@ const snd = new Sound();
 /* ---------- three ---------- */
 const canvas = $('gl');
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+const MOB = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }   // son geçiş tam ekran tek dörtgen, kenar yumuşatma boşa giderdi
 catch (e) { $('nogl').hidden = false; throw e; }
 const DPR = Math.min(devicePixelRatio || 1, 2);
-renderer.setPixelRatio(DPR);
+/* Kalite kademeleri: d = çözünürlük, sky = gökyüzü çözünürlüğü (1 = doğrudan), every = gökyüzü kaç karede bir, bloom = parıltı çözünürlüğü (0 = kapalı) */
+const QS = [{ d: 0.85, sky: 0.25, every: 4, bloom: 0 }, { d: 1, sky: 0.3, every: 3, bloom: 0.3 }, { d: 1.25, sky: 0.34, every: 2, bloom: 0.4 }, { d: 1.5, sky: 1, every: 1, bloom: 1 }];
+let ql = MOB ? 2 : 3; const Q = () => QS[ql];
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x06050d);
 /* arka plan: uzayda dönen bir anomali, bulutsu ve yıldızlar */
 const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 24), new THREE.ShaderMaterial({
-  uniforms: { uT: { value: 0 }, uDim: { value: 1 } }, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+  uniforms: { uT: { value: 0 }, uDim: { value: 1 }, uStar: { value: 1 } }, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
   vertexShader: `varying vec3 vDir; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = gl_Position.w; }`,
-  fragmentShader: `uniform float uT; uniform float uDim; varying vec3 vDir;
+  fragmentShader: `uniform float uT, uDim, uStar; varying vec3 vDir;
     float h3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
       return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
@@ -85,18 +88,30 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 24), new THREE.Shad
       col += vec3(.32, .14, .66) * exp(-ang * 4.5) * .26;
       col *= smoothstep(.06, .1, ang);
       vec3 sp = d * 170.; vec3 ci = floor(sp); float rr = h3(ci);
-      if (rr > .984) { float s = smoothstep(.28, 0., length(fract(sp) - .5)); col += vec3(.8, .85, 1.) * s * (.6 + .4 * sin(uT * 2. + rr * 90.)) * (rr - .984) * 40.; }
+      if (uStar > .5 && rr > .984) { float s = smoothstep(.28, 0., length(fract(sp) - .5)); col += vec3(.8, .85, 1.) * s * (.6 + .4 * sin(uT * 2. + rr * 90.)) * (rr - .984) * 40.; }
       gl_FragColor = vec4(col * uDim, 1.);
     }`,
 }));
 sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+/* telefonda gökyüzü küçük bir dokuya çizilir; yıldızlar bulanmasın diye ayrı nokta bulutudur */
+const skyScene = new THREE.Scene(), skyRT = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, depthBuffer: false });
+const stars = (() => { const n = 420, p = new Float32Array(n * 3), c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), b = 0.15 + Math.random() ** 3 * 0.85; p.set([Math.cos(a) * r * 280, Math.sin(a) * r * 280, z * 280], i * 3); c.set([0.8 * b, 0.85 * b, b], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const o = new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, vertexColors: true, fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); o.frustumCulled = false; o.renderOrder = -9; o.visible = false; scene.add(o); return o; })();
+let skyN = 0;
+function drawSky() {   // düşük çözünürlüklü gökyüzünü günceller
+  stars.position.copy(camera.position);
+  if (LOOK.bg !== 'anomali' && !(LOOK.bg === 'img' && !LOOK.bgImg)) return;
+  if (Q().sky >= 1 || (!rec && skyN++ % Q().every)) return;
+  renderer.setRenderTarget(skyRT); renderer.render(skyScene, camera); renderer.setRenderTarget(null);
+}
 scene.fog = new THREE.FogExp2(0x06050d, 0.016);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.35;
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 500);
 const composer = new EffectComposer(renderer);
-composer.setPixelRatio(Math.min(DPR, 1.5));
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.4, 0.5);
 composer.addPass(bloom);
@@ -664,15 +679,22 @@ function play(opts = {}) {
   resetLooks();
   const spb = 60 / S.bpm, t0 = snd.now + 0.3;
   let prev = 0;
-  for (const h of tl.hits) { const p = S.plats[h.i]; if (p) prev = snd.hit(p, t0 + h.t, h.imp, prev, spb); }
-  run = { t0, hi: 0, rec: !!opts.rec, notes: 0, done: false, onEnd: opts.onEnd || null, hold: null, light: opts.light || 0, gray: !!opts.gray, back: 0, retS: 0 };
+  // sesler çalmadan hemen önce kurulur; hepsini baştan kurmak uzun şarkılarda telefonu kilitliyordu
+  run = { t0, sPrev: prev, sHi: 0, spb, hi: 0, rec: !!opts.rec, notes: 0, done: false, onEnd: opts.onEnd || null, hold: null, light: opts.light || 0, gray: !!opts.gray, back: 0, retS: 0 };
+  pumpSound(); clearInterval(sndT); sndT = setInterval(pumpSound, 120);
   if (opts.loop) setupLoop();
   $('hud').hidden = false; trailReset = true;
   const cap = opts.caption;
   if (cap) { $('capT').textContent = cap[0]; $('capS').textContent = cap[1] || ''; $('capS').hidden = !cap[1]; $('caption').hidden = false; } else $('caption').hidden = true;
 }
+let sndT = 0;
+function pumpSound() {
+  if (!run || !tl) return clearInterval(sndT);
+  const lim = snd.now - run.t0 + (document.hidden ? 2.5 : 0.8);
+  while (run.sHi < tl.hits.length && tl.hits[run.sHi].t <= lim) { const h = tl.hits[run.sHi++], p = S.plats[h.i]; if (p) run.sPrev = snd.hit(p, Math.max(snd.now, run.t0 + h.t), h.imp, run.sPrev, run.spb); }
+}
 function stop(quiet) {
-  if (mode !== 'play') return;
+  if (mode !== 'play') return; clearInterval(sndT);
   snd.cut(); mode = 'edit'; body.classList.remove('playing'); $('bPlayT').textContent = 'Başlat';
   $('hud').hidden = true; $('caption').hidden = true; holdRing.material.opacity = 0;
   resetLooks(); camTrans = 0.8; run = null;
@@ -708,7 +730,7 @@ let trailReset = true, lastBX = 0, lastBY = 0;
 let darkOn = 0;
 const smoothstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function loop() {
-  const dt = Math.min(0.05, clock.getDelta()), T = clock.elapsedTime;
+  const rdt = clock.getDelta(), dt = Math.min(0.05, rdt), T = clock.elapsedTime; govern(rdt);
   darkOn += ((mode === 'play' && run && run.light ? 1 : 0) - darkOn) * Math.min(1, dt * 4);
   if (dirty && mode === 'edit') recompute();
   let vx = 0, vy = 0;
@@ -772,11 +794,11 @@ function loop() {
 
   // platform parlaklığı
   const editing = mode === 'edit', gray = !editing && !!(run && run.gray), back = (!editing && run && run.back) || 0;
-  for (const p of S.plats) {
-    const m = meshes.get(p._id); if (!m) continue; const ud = m.userData;
+  for (let pi = 0; pi < S.plats.length; pi++) {
+    const p = S.plats[pi], m = meshes.get(p._id); if (!m) continue; const ud = m.userData;
     ud.flash *= Math.exp(-dt * 5);
     let base;
-    if (editing) base = hitSet.has(S.plats.indexOf(p)) ? 0.75 : 0.2;
+    if (editing) base = hitSet.has(pi) ? 0.75 : 0.2;
     const litF = ud.lit ? 1 - back : 0;   // döngü videosunun sonunda boyalar başlangıçtaki haline döner
     if (!editing) base = (gray ? 0.32 : 0.1) + (0.8 - (gray ? 0.32 : 0.1)) * litF;
     if (p.t === 'rampa') base *= 0.5;
@@ -838,7 +860,7 @@ function loop() {
   amb.intensity = 0.7 - darkOn * 0.6; dir.intensity = 0.6 - darkOn * 0.55;
   ballLight.distance = 9 + (((run && run.light) || 4) * 1.4 - 9) * darkOn;
   for (const g of [grid, grid2]) { const u = g.material.uniforms; u.uLOn.value = darkOn; u.uLR.value = (run && run.light) || 4; u.uBall.value.set(ball.position.x, ball.position.y); }
-  fitBg();
+  fitBg(); drawSky();
   composer.render();
   if (rec) recFrame();
   if (rec && rec.pending) { rec.pending = false; rec.mr.start(250); rec.a0 = snd.now; rec.t0 = performance.now(); if (run && run.ret) loopTiming(); }
@@ -851,11 +873,30 @@ let rec = null;
 function resize() {
   if (rec) return;
   const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(DPR); renderer.setSize(w, h, false);
-  composer.setPixelRatio(Math.min(DPR, 1.5)); composer.setSize(w, h); bloom.resolution.set(w, h);
+  setSize(w, h, Math.min(DPR, Q().d));
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+function setSize(w, h, d) {
+  const q = Q(), W = Math.round(w * d), H = Math.round(h * d);
+  renderer.setPixelRatio(d); renderer.setSize(w, h, false); composer.setPixelRatio(d); composer.setSize(w, h);
+  bloom.enabled = q.bloom > 0; if (q.bloom) bloom.setSize(Math.round(W * q.bloom), Math.round(H * q.bloom));
+  if (q.sky < 1) skyRT.setSize(Math.max(2, Math.round(W * q.sky)), Math.max(2, Math.round(H * q.sky))); skyN = 0;
+}
+/* Akıcılık denetçisi: kare hızı düşerse kaliteyi bir kademe indirir; indirmek işe yaramazsa (ör. pil tasarrufunda 30 fps sınırı) geri alıp bırakır. */
+function makeGov(level, apply, busy) {
+  let n = 0, s = 0, prev = 0, lock = false, warm = 40;
+  return dt => {
+    if (lock || dt <= 0) return;
+    if (busy() || dt > 0.3) { n = s = 0; return; }
+    if (warm-- > 0) return;
+    s += dt; n++; if (s < 1.4) return;
+    const f = n / s; n = s = 0;
+    if (prev) { if (f < prev * 1.06) { lock = true; apply(++level); return; } prev = 0; }
+    if (f < 45 && level > 0) { prev = f; warm = 15; apply(--level); }
+  };
+}
+const govern = makeGov(ql, l => { ql = l; resize(); applyBg(); }, () => !!rec || document.hidden);
 
 /* ---------- video kaydı ---------- */
 const RW = 720, RH = 1280;
@@ -872,7 +913,7 @@ async function startRec(capMode) {
   const mime = pickMime();
   const rc = document.createElement('canvas'); rc.width = RW; rc.height = RH; const rx = rc.getContext('2d');
   body.classList.add('rec');
-  renderer.setPixelRatio(1); renderer.setSize(RW, RH, false); composer.setPixelRatio(1); composer.setSize(RW, RH); bloom.resolution.set(RW, RH);
+  setSize(RW, RH, 1);
   camera.aspect = RW / RH; camera.updateProjectionMatrix();
   const stream = rc.captureStream(30);
   snd.rec.stream.getAudioTracks().forEach(t => stream.addTrack(t));
@@ -1269,7 +1310,10 @@ async function applyBg() {
   const tok = ++lkBgTok, k = LOOK.bg === 'img' && !LOOK.bgImg ? 'anomali' : LOOK.bg;
   sky.visible = k === 'anomali';
   scene.fog.color.setHex(LK_BG_COL[k]);
-  if (k === 'anomali') { if (lkBgTex) { lkBgTex.dispose(); lkBgTex = null; } scene.background = new THREE.Color(0x06050d); return; }
+  stars.visible = k === 'anomali' && Q().sky < 1;
+  if (k === 'anomali') { if (lkBgTex) { lkBgTex.dispose(); lkBgTex = null; }
+    const low = Q().sky < 1; (low ? skyScene : scene).add(sky); sky.material.uniforms.uStar.value = low ? 0 : 1; skyN = 0; scene.backgroundIntensity = 1;
+    scene.background = low ? skyRT.texture : new THREE.Color(0x06050d); return; }
   if (k !== 'img') return setBgTex(paintBg(k));
   try {
     const i = await lkImg(LOOK.bgImg); if (tok !== lkBgTok) return;
@@ -1282,7 +1326,7 @@ async function applyBg() {
 }
 const lkSize = new THREE.Vector2();
 function fitBg() {
-  const t = scene.background; if (!t || !t.isTexture || !t.image) return;
+  const t = scene.background; if (!t || !t.isTexture || !t.image || t === skyRT.texture) return;
   renderer.getSize(lkSize); const ca = lkSize.x / lkSize.y, ia = t.image.width / t.image.height;
   if (ca > ia) { t.repeat.set(1, ia / ca); t.offset.set(0, (1 - ia / ca) / 2); } else { t.repeat.set(ca / ia, 1); t.offset.set((1 - ca / ia) / 2, 0); }
   scene.backgroundIntensity = 1 - darkOn * 0.6;

@@ -113,7 +113,7 @@ scene.environmentIntensity = 0.35;
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 500);
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.4, 0.5);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.24, 0.4, 0.6);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -736,7 +736,9 @@ function loop() {
   let vx = 0, vy = 0;
   if (mode === 'play' && run && tl) {
     const lat = run.rec ? 0 : ((snd.ctx.outputLatency || 0) + (snd.ctx.baseLatency || 0));
-    let t = snd.now - run.t0 - lat;
+    let t = snd.now - run.t0 - lat; // ses saati basamaklı ilerler; bilye akıcı saatle gider, sese yavaşça hizalanır
+    if (run.sm === undefined || Math.abs(t - run.sm - rdt) > .12) run.sm = t; else run.sm += rdt + (t - run.sm - rdt) * Math.min(1, rdt * 3);
+    t = run.sm;
     if (run.loopE && t >= run.loopE) { t = run.loopE; run.endNow = true; }
     run.tNow = t;
     if (run.ret) { const s = Math.max(0, Math.min(1, (t - run.ret.t0) / run.ret.D)); run.retS = s; run.back = smoothstep(0.2, 1, s); }
@@ -748,16 +750,16 @@ function loop() {
       const hd = run.hold; if (t >= hd.t0 && t <= hd.t1) { holdRing.position.set(bp.x, bp.y, 0.05); holdRing.rotation.z = -T * 6; holdRing.material.color.copy(hd.col); const ph = ((t - hd.t0) / (30 / S.bpm)) % 1; holdRing.material.opacity = 0.5 + 0.5 * (1 - ph); holdRing.scale.setScalar(1 + 0.2 * (1 - ph)); } else if (t > hd.t1) { holdRing.material.opacity = 0; run.hold = null; }
     }
     // kamera
-    let k = 1 - Math.exp(-dt * 4.5);
+    let k = 1 - Math.exp(-dt * 3);
     if (run.snapCam) { k = 1; run.snapCam = false; }
     if (run.ret) k = Math.max(k, smoothstep(0.5, 1, run.retS));   // dönüşün sonunda kamera tam yerine otursun
-    tmpL.set(bp.x + vx * 0.1, bp.y + vy * 0.1 - 0.5, 0);
+    tmpL.set(bp.x, bp.y - 0.5, 0);
     look.lerp(tmpL, k);
-    const tn = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wantW = camMode === 'follow' ? 7 : 15;
-    const cd = Math.max(camMode === 'follow' ? 9 : 20, wantW / (tn * camera.aspect));
+    const tn = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wantW = camMode === 'follow' ? 9.5 : 15;
+    const cd = Math.max(camMode === 'follow' ? 12 : 20, wantW / (tn * camera.aspect));
     if (camMode === 'follow') tmpV.set(look.x + cd * 0.2, look.y + cd * 0.34, cd); else tmpV.set(look.x, look.y + cd * 0.08, cd);
     camP.lerp(tmpV, k);
-    camera.position.copy(camP); camera.up.set(Math.sin(camMode === 'follow' ? 0.12 : 0), Math.cos(camMode === 'follow' ? 0.12 : 0), 0); camera.lookAt(look);
+    camera.position.copy(camP); camera.up.set(0, 1, 0); camera.lookAt(look);
     startRing.visible = false;
   } else {
     bp.x = S.start.x; bp.y = S.start.y;
@@ -811,7 +813,7 @@ function loop() {
     let lf = 1;
     if (darkOn > 0.001) { const dd = Math.hypot(p.x - ball.position.x, p.y - ball.position.y) - p.L * 0.3, R = run && run.light || 4; lf = 1 - darkOn * (1 - (0.03 + 0.97 * smoothstep(R, R * 0.3, dd))); }
     if (litF && gray) lf = Math.max(lf, 0.55 * litF + lf * (1 - litF));
-    ud.mat.emissiveIntensity = (base + ud.flash * 1.4) * lf;
+    ud.mat.emissiveIntensity = (base + ud.flash * .5) * lf;
     ud.edges.material.opacity = (editing ? 0.9 : 0.35 + 0.6 * litF) * lf * bf;
     if (ud.spr) ud.spr.material.opacity = lf;
     if (ud.img) { ud.img.material.color.setScalar((0.3 + 0.7 * ud.cm) * lf * (1 + ud.flash * 0.5)); ud.img.material.opacity = bf; }
@@ -844,7 +846,7 @@ function loop() {
   const ps = Math.max(1, camE.d / 17); beatPts.material.size = 0.2 * ps; halfPts.material.size = 0.11 * ps; barPts.material.size = 0.34 * ps;
   // efektler
   updSparks(dt);
-  for (const r of rings) { if (r.userData.life <= 0) { r.visible = false; continue; } r.userData.life -= dt * 2.4; const l = Math.max(0, r.userData.life); r.scale.setScalar(0.15 + (1 - l) * 0.9); r.material.opacity = l * 0.9; }
+  for (const r of rings) { if (r.userData.life <= 0) { r.visible = false; continue; } r.userData.life -= dt * 2.4; const l = Math.max(0, r.userData.life); r.scale.setScalar(0.15 + (1 - l) * 0.9); r.material.opacity = l * 0.5; }
   // grid
   const cx = editing ? camE.x : look.x, cy = editing ? camE.y : look.y;
   for (const g of [grid, grid2]) { g.position.x = Math.round(cx / 4) * 4; g.position.y = Math.round(cy / 4) * 4; g.material.uniforms.uCtr.value.set(cx, cy); }

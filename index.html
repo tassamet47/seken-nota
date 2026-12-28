@@ -34,7 +34,7 @@
 <div id="hgi" aria-hidden="true"><div class="hgi-g"></div><div class="hgi-s"><div class="hgi-p" id="hgp1"></div><div class="hgi-p" id="hgp2"></div><div class="hgi-p" id="hgp3"></div><div class="hgi-b"></div></div><div class="hgi-t" id="hgiT"><b>Seken Nota</b><small>DİZ · BIRAK · DİNLE</small></div></div>
 <script>(function(){var o=document.getElementById('hgi');if(!o)return;if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){o.remove();return}var done=0,tm=[];function later(f,ms){tm.push(setTimeout(f,ms))}function x(){if(done)return;done=1;tm.forEach(clearTimeout);o.classList.add('hgi-out');setTimeout(function(){o.remove()},700)}o.addEventListener('click',x);later(function(){document.getElementById('hgp1').classList.add('on')},530);later(function(){document.getElementById('hgp2').classList.add('on')},890);later(function(){document.getElementById('hgp3').classList.add('on')},1250);later(function(){document.getElementById('hgiT').classList.add('on')},1350);later(x,3000);})();</script>
 
-<canvas id="gl" aria-label="Neon grid alanı"></canvas>
+<canvas id="gl" aria-label="Neon grid alanı"></canvas><div aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 60%,#10161c3d 100%)"></div>
 
 <header class="top">
   <a class="brand" href="./" aria-label="Seken Nota"><img src="icon-192.png" alt=""><span>Seken<br>Nota</span></a>
@@ -257,7 +257,7 @@
 </section>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 <!-- HAK:start (tools/seo.mjs üretir) -->

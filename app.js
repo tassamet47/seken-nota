@@ -715,7 +715,7 @@ function fxHit(h) {
 }
 function finish() {
   if (!run || run.done) return; run.done = true;
-  const cb = run.onEnd, notes = run.notes, wasRec = !!rec;
+  const cb = run.onEnd, notes = run.notes, wasRec = !!rec; dispatchEvent(new CustomEvent('il',{detail:{sarki:1,nota:notes,_enn:notes,_bit:1}}));
   setTimeout(() => {
     if (rec) finishRec();
     else stop();
@@ -962,7 +962,7 @@ function recDone(r) {
       const v = $('vOut'); v.src = url; v.play().catch(() => { });
       $('vDl').href = url; $('vDl').download = `seken-nota.${ext}`;
       $('vInfo').textContent = `${(blob.size / 1048576).toFixed(1)} MB · ${ext.toUpperCase()}` + (ext === 'webm' ? ' · Instagram MP4 istiyorsa Safari ya da güncel Chrome ile kaydet.' : '');
-      lastVideo = new File([blob], `seken-nota.${ext}`, { type });
+      dispatchEvent(new CustomEvent('il',{detail:{video:1}})); lastVideo = new File([blob], `seken-nota.${ext}`, { type });
       openModal('mVideo');
   };
 }

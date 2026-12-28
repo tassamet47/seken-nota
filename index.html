@@ -27,6 +27,7 @@
 <meta name="robots" content="index,follow,max-image-preview:large">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":["VideoGame","WebApplication"],"name":"Seken Nota","keywords":"müzik yapma oyunu, nota oyunu, müzik oyunu","url":"https://tassamet47.github.io/seken-nota/","description":"Platformları diz, bilye her çarptığında bir nota çalsın. Hazır şarkı seç ya da kendi melodini kur, videosunu indir. Ücretsiz müzik ve nota oyunu.","subjectOf":{"@type":"Article","headline":"Müzik yapma oyunu: bilyeyle melodi kurmak","url":"https://tassamet47.github.io/rehber/seken-nota/"},"gamePlatform":"Web browser","playMode":"SinglePlayer","image":"https://tassamet47.github.io/seken-nota/og-image.png","inLanguage":"tr","applicationCategory":"GameApplication","operatingSystem":"Web","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"TRY"},"publisher":{"@type":"Organization","name":"Her Gün 1 Proje","url":"https://tassamet47.github.io/hergun1proje/","logo":"https://tassamet47.github.io/hergun1proje/icon-512.png","sameAs":["https://www.instagram.com/1hergunproje"]}}</script>
 <!-- SEO:end -->
+<style>[data-il][hidden]{display:none!important}</style>
 </head>
 <body>
 <!-- açılış animasyonu -->
@@ -42,6 +43,7 @@
     <button class="ib" id="bUndo" type="button" title="Geri al" aria-label="Geri al"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button class="pill" id="bSongs" type="button"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Şarkılar</span></button>
     <button class="pill hot" id="bShare" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg><span>Paylaş</span></button>
+    <button class="ib" type="button" data-il aria-label="Görevler ve albüm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 5.500 8 4s4 0 4 3zM12 7c3 0 5-1.500 4-3s-4 0-4 3z"/></svg></button>
     <button class="ib" id="bMenu" type="button" aria-label="Menü"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
   </div>
 </header>
@@ -257,7 +259,8 @@
 </section>
 <p class="nogl" id="nogl" hidden>Bu tarayıcı 3D çizimi desteklemiyor gibi görünüyor. Chrome, Safari ya da Firefox'un güncel sürümüyle tekrar dene.</p>
 
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="ek.js?v=24"></script>
+<script type="module" src="app.js?v=24"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 <script>/* Ziyaret sayacı: Her Gün 1 Proje ana sayfasındaki "En çok ziyaret edilenler" için. Cihaz başına günde 1 kez sayılır. */(function(){try{var k='seken-nota',d=new Date().toISOString().slice(0,10),m='hg1v:'+k;if(localStorage.getItem(m)===d)return;localStorage.setItem(m,d);fetch('https://abacus.jasoncameron.dev/hit/hergun1proje/'+k,{keepalive:true}).catch(function(){})}catch(e){}})();</script>
 <!-- HAK:start (tools/seo.mjs üretir) -->

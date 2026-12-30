@@ -1,4 +1,4 @@
-const CACHE='seken-nota-v31';
+const CACHE='seken-nota-v32';
 const FILES=['./','index.html','style.css?v=11','app.js?v=25','ek.js?v=25','ilerleme.js?v=25','engine.js?v=8','audio.js?v=4','manifest.webmanifest','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('seken-nota-')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});

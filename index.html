@@ -415,6 +415,17 @@ a[href*="shopier.com"].hg1x-bare{display:inline-flex;align-items:center;gap:.35e
     }).catch(function(){if(my===tok){var pv=root.querySelector('.hg1x-pv');if(pv)pv.innerHTML='<span>Görsel hazırlanamadı; bağlantıyı paylaşabilirsin.</span>';root.querySelector('.hg1x-main').disabled=false}});
   }
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-hg1x-act]');if(b){e.preventDefault();act(b.getAttribute('data-hg1x-act'))}});
+  /* ---- profil: açılış sayısı ve ekranda geçen süre yalnız bu tarayıcıda durur, hiçbir yere gönderilmez; ana sayfadaki "Profilin" bölümü okur ---- */
+  (function(){
+    var k=location.pathname.split('/')[1];if(ANA||!k||!/github\.io$|^127\.|^localhost$/.test(location.hostname))return;
+    var A='hg1p:'+k,t=Date.now(),b=0;
+    function yaz(n){try{var o=JSON.parse(localStorage.getItem(A)||'null')||{s:0,n:0};o.s=Math.round((o.s||0)+b);o.n=(o.n||0)+(n||0);o.t=Date.now();localStorage.setItem(A,JSON.stringify(o));b=0}catch(e){}}
+    function say(){var y=Date.now();if(document.visibilityState==='visible')b+=Math.min(6,(y-t)/1000);t=y}
+    yaz(1);setInterval(function(){say();if(b>14)yaz()},5000);
+    document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'){b+=Math.min(6,(Date.now()-t)/1000);yaz()}t=Date.now()});
+    addEventListener('pagehide',function(){if(b)yaz()});
+  })();
+
   window.HG1X={share:share,install:install,close:close,toast:toast};
   function fill(){
     document.querySelectorAll('[data-hg1-install]:not([data-done])').forEach(function(el){el.innerHTML=INST;el.classList.add('hg1x-inst-wrap');el.setAttribute('data-done','')});instVis();

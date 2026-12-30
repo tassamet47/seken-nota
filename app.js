@@ -59,7 +59,7 @@ try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 catch (e) { $('nogl').hidden = false; throw e; }
 const DPR = Math.min(devicePixelRatio || 1, 2);
 /* Kalite kademeleri: d = çözünürlük, sky = gökyüzü çözünürlüğü (1 = doğrudan), every = gökyüzü kaç karede bir, bloom = parıltı çözünürlüğü (0 = kapalı) */
-const QS = [{ d: 0.85, sky: 0.25, every: 4, bloom: 0 }, { d: 1, sky: 0.3, every: 3, bloom: 0.3 }, { d: 1.25, sky: 0.34, every: 2, bloom: 0.4 }, { d: 1.5, sky: 1, every: 1, bloom: 1 }];
+const QS = MOB ? [{ d: 1.5, sky: 0.34, every: 2, bloom: 0.4 }, { d: 1.75, sky: 0.4, every: 2, bloom: 0.5 }, { d: 2, sky: 0.5, every: 1, bloom: 0.6 }, { d: 2, sky: 1, every: 1, bloom: 1 }] : [{ d: 0.85, sky: 0.25, every: 4, bloom: 0 }, { d: 1, sky: 0.3, every: 3, bloom: 0.3 }, { d: 1.25, sky: 0.34, every: 2, bloom: 0.4 }, { d: 1.5, sky: 1, every: 1, bloom: 1 }];
 let ql = MOB ? 2 : 3; const Q = () => QS[ql];
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();

@@ -1,5 +1,5 @@
 // Seken Nota: günlük görevler, başarımlar, bilgi kartı albümü, istatistik, kayıt taşıma, erişilebilirlik. Site 'il' olayı gönderir, burası sayar.
-import * as I from './ilerleme.js?v=24';
+import * as I from './ilerleme.js?v=25';
 let birik = 0;
 addEventListener('il', e => { const d = e.detail; for (const k in d) if (k === '_bit') { birik += d[k]; if (birik >= .99) { birik = 0; var bit = 1; } } else k[0] === '_' ? I.enc(k.slice(1), d[k]) : I.say(k, d[k]); if (bit) I.oyna(0); });
 I.kur({ ad: 'seken-nota', sade: 1, kayit: ["bilye:cur", "bilye:vid", "bilye:look"], font: "'Figtree',system-ui,sans-serif", renk: {"z": "#121026", "k": "#1e1a3a", "dk": "#312b59", "y": "#EDEBFF", "s": "#b3afd8", "v": "#3CF0FF", "vy": "#06050D", "yr": "#FFE45C"}, para: { ad: '', ver() { } }, adi: { gorev: 'Görevler', hediye: 'Günün kartı' },
